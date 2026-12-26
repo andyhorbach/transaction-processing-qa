@@ -84,7 +84,7 @@ def audit_implementation(run_dir: Path, *, diff_file: Path, evidence_file: Path,
     if not re.fullmatch(r"[0-9a-f]{40}", commit_sha):
         raise FactoryError("Audited commit must be a full 40-character Git SHA")
     proposed_paths = {item["path"] for item in proposal.get("files", [])}
-    diff_paths = set(re.findall(r"^\\+\\+\\+ b/(.+)$", diff, flags=re.MULTILINE))
+    diff_paths = set(re.findall(r"^\x2b\x2b\x2b b/(.+)$", diff, flags=re.MULTILINE))
     if not diff_paths or diff_paths != proposed_paths:
         raise FactoryError("Applied diff paths must exactly match the Implementation Author proposal")
     diff_sha = hashlib.sha256(diff.encode("utf-8")).hexdigest()
