@@ -66,6 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     auditor = commands.add_parser("audit-implementation", help="independently audit an applied diff and raw test evidence (paid API call with OpenAI)")
     auditor.add_argument("run_dir", type=Path)
+    auditor.add_argument("--repo-root", type=Path, required=True, help="applied Git checkout at the audited commit")
     auditor.add_argument("--diff-file", type=Path, required=True)
     auditor.add_argument("--evidence-file", type=Path, required=True)
     auditor.add_argument("--commit-sha", required=True, help="full SHA of the commit represented by the diff")
@@ -110,7 +111,7 @@ def main() -> int:
         elif args.command == "audit-implementation":
             provider = OpenAIResponsesProvider(model=args.model)
             result = audit_implementation(
-                args.run_dir, diff_file=args.diff_file, evidence_file=args.evidence_file,
+                args.run_dir, repo_root=args.repo_root, diff_file=args.diff_file, evidence_file=args.evidence_file,
                 commit_sha=args.commit_sha, provider=provider
             )
         elif args.command == "advance":
