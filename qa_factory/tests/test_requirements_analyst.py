@@ -177,7 +177,10 @@ def test_analyst_rejects_not_applicable_when_request_has_nfr_signal(tmp_path: Pa
 def test_analyst_rejects_unknown_nfr_risk_id(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
     write_sources(repo_root)
-    run_dir = make_analysis_run(tmp_path, repo_root, "Keep p95 latency below 250 ms.")
+    run_dir = make_analysis_run(
+        tmp_path, repo_root,
+        "Keep transaction API p95 latency below 250 ms at 100 requests per second.",
+    )
     nfr = performance_nfr()
     nfr["risk_ids"] = ["R-99"]
 
