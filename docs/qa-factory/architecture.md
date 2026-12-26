@@ -122,7 +122,7 @@ The system must support a deterministic dry-run mode using fixture inputs and re
 
 - **Phase 0 (merged in PR #1):** architecture, role contracts, baseline GitHub Actions CI.
 - **Phase 1 (implemented in the current branch):** deterministic Python orchestrator, JSON Schema artifact validation, guarded transitions, CLI, and automated tests; no LLM calls.
-- **Phase 2 (in progress):** opt-in OpenAI Responses provider adapter, Requirements Analyst, Risk Analyst, and Test Designer. All three agents produce artifacts only; the implementation author remains a later increment.
+- **Phase 2 (implemented incrementally):** opt-in OpenAI Responses provider adapter, Requirements Analyst, Risk Analyst, and Test Designer, including change-specific NFR extraction, risk mapping, measurable scenario design, and verification gates. The implementation author remains a later increment.
 - **Phase 3:** isolated branch authoring and independent Auditor.
 - **Phase 4:** mutation testing, fault injection, richer reporting, and policy hardening.
 
@@ -188,11 +188,9 @@ provider HTTP transport by default; tests that need to exercise provider error h
 it with a local mocked response. The existing Python CI job runs the entire test directory, so
 these checks execute with the normal QA Factory regression suite and require no API key.
 
-Scope limitations are explicit: this baseline does not yet assess change-specific product NFRs,
-does not provide tamper-proof audit storage, and does not define performance budgets without a
-representative benchmark workload. The next workflow extension should add change-specific NFR
-extraction and traceability to the Requirements Analyst, Risk Analyst, Test Designer, and
-verification artifacts.
+Scope limitations are explicit: this baseline does not provide tamper-proof audit storage and
+does not define infrastructure performance budgets without a representative benchmark workload.
+Change-specific product NFR extraction and traceability are described in Section 14.
 
 The repository's `main` branch is not currently protected. Therefore CI failures are visible
 on pull requests but are not technically configured as a required merge status check yet.

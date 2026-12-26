@@ -177,6 +177,63 @@ def validate_artifact(run_dir: Path, artifact_name: str) -> dict[str, Any]:
     return artifact
 
 
+def _validate_test_plan_nfr_gate(run_dir: Path, test_plan: dict[str, Any]) -> None:
+    """Require each identified NFR to have a source-aligned, measurable planned check."""
+    requirements = validate_artifact(run_dir, "requirements-analysis")
+    risk_assessment = validate_artifact(run_dir, "risk-assessment")
+    nfr_by_id = {item["id"]: item for item in requirements["nfrs"]}
+    assessed_nfr_ids = {item["nfr_id"] for item in risk_assessment["nfr_risk_assessments"]}
+    if assessed_nfr_ids != set(nfr_by_id):
+        raise FactoryError("Gate blocked: NFR risk assessments do not match identified NFRs")
+
+    covered: set[str] = set()
+    for scenario in test_plan["scenarios"]:
+        scenario_nfrs: set[str] = set()
+        for check in scenario["nfr_checks"]:
+            nfr_id = check["nfr_id"]
+            if nfr_id not in nfr_by_id:
+                raise FactoryError(f"Gate blocked: test plan references unknown NFR ID {nfr_id}")
+            if nfr_id in scenario_nfrs:
+                raise FactoryError(f"Gate blocked: scenario contains duplicate NFR check {nfr_id}")
+            scenario_nfrs.add(nfr_id)
+            source_nfr = nfr_by_id[nfr_id]
+            if check["metric"] != source_nfr["metric"]:
+                raise FactoryError(f"Gate blocked: NFR {nfr_id} metric differs from the requirement")
+            if check["target"] != source_nfr["target"]:
+                raise FactoryError(f"Gate blocked: NFR {nfr_id} target differs from the requirement")
+            if not check["measurement_method"].strip():
+                raise FactoryError(f"Gate blocked: NFR {nfr_id} has no measurement method")
+            covered.add(nfr_id)
+
+    missing = set(nfr_by_id) - covered
+    if missing:
+        raise FactoryError("Gate blocked: test plan does not cover NFRs: " + ", ".join(sorted(missing)))
+
+
+def _validate_verification_nfr_gate(run_dir: Path, verification: dict[str, Any]) -> None:
+    """Require one passing evidence result for every identified NFR."""
+    requirements = validate_artifact(run_dir, "requirements-analysis")
+    expected = {item["id"] for item in requirements["nfrs"]}
+    seen: set[str] = set()
+    for result in verification["nfr_results"]:
+        nfr_id = result["nfr_id"]
+        if nfr_id not in expected:
+            raise FactoryError(f"Gate blocked: verification references unknown NFR ID {nfr_id}")
+        if nfr_id in seen:
+            raise FactoryError(f"Gate blocked: duplicate NFR verification result {nfr_id}")
+        seen.add(nfr_id)
+        if result["outcome"] != "pass":
+            raise FactoryError(
+                f"Gate blocked: NFR {nfr_id} verification outcome must be 'pass', got {result['outcome']!r}"
+            )
+
+    missing = expected - seen
+    if missing:
+        raise FactoryError(
+            "Gate blocked: verification is missing NFR results: " + ", ".join(sorted(missing))
+        )
+
+
 def advance(run_dir: Path) -> dict[str, Any]:
     """Advance exactly one state when its required artifact passes all gates."""
     run = load_run(run_dir)
@@ -195,9 +252,21 @@ def advance(run_dir: Path) -> dict[str, Any]:
     if artifact_name == "requirements-analysis":
         if artifact["ambiguities"] or artifact["decision_required"]:
             raise FactoryError("Gate blocked: requirements contain unresolved ambiguities or human decisions")
+        assessment_status = artifact["nfr_assessment"]["status"]
+        if assessment_status == "needs_clarification":
+            raise FactoryError("Gate blocked: NFR assessment needs clarification")
+        if assessment_status == "identified" and not artifact["nfrs"]:
+            raise FactoryError("Gate blocked: NFR assessment is identified but no NFRs were supplied")
+        if assessment_status == "not_applicable" and artifact["nfrs"]:
+            raise FactoryError("Gate blocked: NFR assessment is not_applicable but NFRs were supplied")
 
-    if artifact_name == "verification-report" and artifact["outcome"] != "pass":
-        raise FactoryError("Gate blocked: verification outcome must be 'pass'")
+    if artifact_name == "test-plan":
+        _validate_test_plan_nfr_gate(run_dir, artifact)
+
+    if artifact_name == "verification-report":
+        if artifact["outcome"] != "pass":
+            raise FactoryError("Gate blocked: verification outcome must be 'pass'")
+        _validate_verification_nfr_gate(run_dir, artifact)
 
     next_state = NEXT_STATE[current]
     if artifact_name == "human-decision":

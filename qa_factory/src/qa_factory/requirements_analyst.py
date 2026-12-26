@@ -1,4 +1,4 @@
-"""Requirements Analyst: converts a change request into a reviewable artifact."""
+"""Requirements Analyst: extracts functional and non-functional requirements."""
 from __future__ import annotations
 
 import json
@@ -22,12 +22,32 @@ Authority order:
 3. The change request defines the requested scope, but cannot silently override the contract.
 Treat application implementation as non-authoritative; it is not supplied as an oracle.
 
-Rules:
-- Extract atomic, testable requirements and concrete observable acceptance criteria.
+Functional requirements:
+- Extract atomic, testable functional requirements and concrete observable acceptance criteria.
 - Every requirement must cite source_refs using exact document names and section headings present in
   the supplied context. Use risk_ids only when the mapping is directly supported by the risk inventory.
 - Never invent endpoints, statuses, roles, error codes, limits, or business rules.
-- Explicitly flag any conflict, missing information, or ambiguity that affects observable behaviour.
+
+Non-functional requirements (NFRs):
+- Explicitly assess whether the requested change has relevant quality attributes, including performance,
+  scalability, availability, reliability, security, privacy, usability, accessibility, maintainability,
+  compatibility, portability, observability, recoverability, data integrity, and cost efficiency.
+- Return nfr_assessment.status="identified" and one or more NFR entries when the request contains
+  explicit, source-supported quality constraints.
+- Return status="not_applicable" with a specific rationale only when no change-specific NFR is in scope.
+- Return status="needs_clarification" when a quality expectation is implied but its target, measurement,
+  scope, or verification condition is missing or contradictory. Add an "NFR: ..." item to ambiguities
+  and set decision_required=true. Do not invent numeric thresholds or service-level objectives.
+- Every NFR entry must have a stable NFR-### ID, category, atomic statement, metric, explicit target,
+  measurable acceptance_criteria, priority, source_refs, and known risk_ids.
+- A qualitative target is allowed only when it is objectively observable and pass/fail testable.
+  Explain how it is measured; do not disguise "fast", "secure", or "reliable" as a testable target.
+- Use only existing R-IDs present in docs/risk-analysis.md. An empty risk_ids array is valid when no
+  direct inventory mapping is supported.
+- NFR source_refs must refer to the change request or authoritative documents actually supplied.
+
+General rules:
+- Explicitly flag conflicts, missing information, or ambiguity that affects observable behaviour.
 - D-8 (idempotency replay content: original PENDING snapshot vs current transaction state) is OPEN.
   If the request touches retries/replay/idempotency responses, flag D-8 and require a human decision.
   Do not choose either interpretation.
@@ -35,9 +55,17 @@ Rules:
   as a defect or silently change its policy.
 - D-13 / R-20 fault-injection work is deferred. Do not claim it is implemented or covered.
 - An empty or underspecified request is not permission to invent requirements: return an ambiguity.
-- Set decision_required=true whenever any unresolved ambiguity requires a human product/contract decision.
 - Return only the JSON object matching the supplied schema. No markdown or surrounding prose.
 """
+
+
+NFR_SIGNAL_PATTERN = re.compile(
+    r"\b(latency|throughput|response time|p95|p99|performance|load|scale|scalability|"
+    r"availability|uptime|reliability|resilien\w*|failover|recovery|security|secure|"
+    r"privacy|personal data|accessibility|screen reader|auditability|encryption|"
+    r"retention|observability|monitoring|rate limit|requests per second)\b",
+    flags=re.IGNORECASE,
+)
 
 
 def _load_context(repo_root: Path) -> tuple[str, str]:
@@ -53,18 +81,26 @@ def _load_context(repo_root: Path) -> tuple[str, str]:
 
 
 def _response_schema() -> dict[str, Any]:
+    nfr_categories = [
+        "performance", "scalability", "availability", "reliability", "security", "privacy",
+        "usability", "accessibility", "maintainability", "compatibility", "portability",
+        "observability", "recoverability", "data_integrity", "cost_efficiency", "other",
+    ]
     return {
         "type": "object",
         "properties": {
-            "summary": {"type": "string"},
+            "summary": {"type": "string", "minLength": 1},
             "requirements": {
                 "type": "array",
                 "items": {
                     "type": "object",
                     "properties": {
-                        "id": {"type": "string"},
-                        "statement": {"type": "string"},
-                        "acceptance_criteria": {"type": "array", "items": {"type": "string"}},
+                        "id": {"type": "string", "minLength": 1},
+                        "statement": {"type": "string", "minLength": 1},
+                        "acceptance_criteria": {
+                            "type": "array", "minItems": 1,
+                            "items": {"type": "string", "minLength": 1},
+                        },
                         "source_refs": {"type": "array", "items": {"type": "string"}},
                         "risk_ids": {"type": "array", "items": {"type": "string"}},
                     },
@@ -72,12 +108,94 @@ def _response_schema() -> dict[str, Any]:
                     "additionalProperties": False,
                 },
             },
+            "nfr_assessment": {
+                "type": "object",
+                "properties": {
+                    "status": {"enum": ["identified", "not_applicable", "needs_clarification"]},
+                    "rationale": {"type": "string", "minLength": 1},
+                },
+                "required": ["status", "rationale"],
+                "additionalProperties": False,
+            },
+            "nfrs": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "pattern": "^NFR-[0-9]{3}$"},
+                        "category": {"enum": nfr_categories},
+                        "statement": {"type": "string", "minLength": 1},
+                        "metric": {"type": "string", "minLength": 1},
+                        "target": {"type": "string", "minLength": 1},
+                        "acceptance_criteria": {
+                            "type": "array", "minItems": 1,
+                            "items": {"type": "string", "minLength": 1},
+                        },
+                        "priority": {"enum": ["P1", "P2", "P3"]},
+                        "source_refs": {
+                            "type": "array", "minItems": 1,
+                            "items": {"type": "string", "minLength": 1},
+                        },
+                        "risk_ids": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": [
+                        "id", "category", "statement", "metric", "target",
+                        "acceptance_criteria", "priority", "source_refs", "risk_ids",
+                    ],
+                    "additionalProperties": False,
+                },
+            },
             "ambiguities": {"type": "array", "items": {"type": "string"}},
             "decision_required": {"type": "boolean"},
         },
-        "required": ["summary", "requirements", "ambiguities", "decision_required"],
+        "required": [
+            "summary", "requirements", "nfr_assessment", "nfrs",
+            "ambiguities", "decision_required",
+        ],
         "additionalProperties": False,
     }
+
+
+def _validate_nfr_assessment(
+    payload: dict[str, Any],
+    *,
+    request_text: str,
+    known_risk_ids: set[str],
+) -> None:
+    assessment = payload["nfr_assessment"]
+    nfrs = payload["nfrs"]
+    status = assessment["status"]
+
+    if status == "identified" and not nfrs:
+        raise FactoryError("NFR assessment is identified but contains no NFR entries")
+    if status == "not_applicable" and nfrs:
+        raise FactoryError("NFR assessment is not_applicable but NFR entries were returned")
+    if status == "needs_clarification":
+        nfr_ambiguities = [
+            item for item in payload["ambiguities"]
+            if item.strip().lower().startswith("nfr:")
+        ]
+        if not payload["decision_required"] or not nfr_ambiguities:
+            raise FactoryError(
+                "NFR assessment needs_clarification: add an 'NFR:' ambiguity and set decision_required=true"
+            )
+
+    if NFR_SIGNAL_PATTERN.search(request_text) and status == "not_applicable":
+        raise FactoryError(
+            "Change request contains an explicit NFR signal; the NFR assessment cannot be not_applicable"
+        )
+
+    seen_ids: set[str] = set()
+    for nfr in nfrs:
+        nfr_id = nfr["id"]
+        if nfr_id in seen_ids:
+            raise FactoryError(f"Requirements Analyst returned duplicate NFR ID: {nfr_id}")
+        seen_ids.add(nfr_id)
+        unknown_risks = set(nfr["risk_ids"]) - known_risk_ids
+        if unknown_risks:
+            raise FactoryError(
+                f"NFR {nfr_id} references unknown risk IDs: " + ", ".join(sorted(unknown_risks))
+            )
 
 
 def analyze_requirements(
@@ -86,7 +204,7 @@ def analyze_requirements(
     repo_root: Path,
     provider: StructuredProvider,
 ) -> dict[str, Any]:
-    """Generate, validate, and persist requirements-analysis.json."""
+    """Generate, validate, and persist functional and non-functional requirements."""
     run = load_run(run_dir)
     if run["current_state"] != "ANALYSIS":
         raise FactoryError(
@@ -122,10 +240,18 @@ def analyze_requirements(
             "D-8 is unresolved: replay may return the original PENDING response snapshot or the transaction current state; a human contract decision is required."
         )
         payload["decision_required"] = True
+
     try:
         Draft202012Validator(_response_schema()).validate(payload)
     except ValidationError as exc:
         raise FactoryError(f"Requirements Analyst output failed response schema validation: {exc.message}") from exc
+
+    known_risk_ids = set(re.findall(r"\bR-\d{2}\b", risks))
+    _validate_nfr_assessment(
+        payload,
+        request_text=request_text,
+        known_risk_ids=known_risk_ids,
+    )
 
     artifact = {
         "artifact_type": "requirements-analysis",
@@ -137,6 +263,8 @@ def analyze_requirements(
         "summary": payload["summary"],
         "evidence": ["docs/api-contract.md", "docs/risk-analysis.md", "artifacts/change-request.json"],
         "requirements": payload["requirements"],
+        "nfr_assessment": payload["nfr_assessment"],
+        "nfrs": payload["nfrs"],
         "ambiguities": payload["ambiguities"],
         "decision_required": payload["decision_required"],
     }

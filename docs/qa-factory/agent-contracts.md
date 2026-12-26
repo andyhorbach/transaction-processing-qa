@@ -1,6 +1,6 @@
 # QA Factory — Agent Contracts
 
-These contracts define the minimum evidence each role must produce. They are model-independent and intended to become machine-validated JSON schemas in Phase 1.
+These contracts define the minimum evidence each role must produce. They are model-independent and validated through JSON Schemas plus deterministic cross-artifact checks.
 
 ## Shared envelope
 
