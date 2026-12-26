@@ -76,7 +76,7 @@ def _validate_checkout(repo_root: Path, commit_sha: str) -> tuple[str, str]:
 
 def _validate_applied_files(proposal: dict[str, Any], repo_root: Path) -> None:
     root = repo_root.resolve()
-    allowed = re.compile(r"^src/(main|test)/java/[A-Za-z0-9_./-]+\\.java$")
+    allowed = re.compile(r"^src/(main|test)/java/[A-Za-z0-9_./-]+\.java$")
     for item in proposal.get("files", []):
         relative = item.get("path", "")
         candidate = Path(relative)
@@ -135,6 +135,8 @@ def audit_implementation(run_dir: Path, *, repo_root: Path, diff_file: Path, evi
             + "\nAPPROVED REQUIREMENTS:\n" + json.dumps(requirements, ensure_ascii=False)
             + "\nRISK ASSESSMENT:\n" + json.dumps(risks, ensure_ascii=False)
             + "\nTEST PLAN:\n" + json.dumps(plan, ensure_ascii=False)
+            + "\nAUTHORITATIVE API CONTRACT:\n" + contract
+            + "\nAUTHORITATIVE RISK INVENTORY:\n" + risk_inventory
             + "\nIMPLEMENTATION PROPOSAL:\n" + json.dumps(proposal, ensure_ascii=False)
             + "\nAPPLIED DIFF (inspect directly):\n" + diff
             + "\nRAW TEST/CI EVIDENCE (inspect directly):\n" + evidence
