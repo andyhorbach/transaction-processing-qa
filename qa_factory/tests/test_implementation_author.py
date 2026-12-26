@@ -32,12 +32,12 @@ def test_implementation_proposal_schema_requires_traceability():
 
 
 def test_proposal_accepts_only_scoped_production_and_test_java_files(tmp_path):
-    production = tmp_path / "src/main/java/Example.java"
+    production = tmp_path / "src/main/java/Existing.java"
     test = tmp_path / "src/test/java/ExampleTest.java"
     production.parent.mkdir(parents=True)
     test.parent.mkdir(parents=True)
     production.write_text("class Example {}", encoding="utf-8")
-    payload = _proposal(["src/main/java/Example.java", "src/test/java/ExampleTest.java"])
+    payload = _proposal(["src/main/java/Existing.java", "src/test/java/ExampleTest.java"])
     _validate_proposal(
         payload, tmp_path,
         {"requirements": [{"id": "REQ-1"}]},
