@@ -15,6 +15,13 @@ class ProviderError(RuntimeError):
     """Raised when a model provider cannot return a usable structured result."""
 
 
+def _redact_secret(message: str, secret: str | None) -> str:
+    """Remove an exact credential value before an upstream error is surfaced."""
+    if secret:
+        return message.replace(secret, "[REDACTED]")
+    return message
+
+
 class StructuredProvider(Protocol):
     def generate(self, *, instructions: str, input_text: str, schema: dict[str, Any]) -> dict[str, Any]:
         """Return a JSON object matching the supplied schema."""
@@ -58,9 +65,11 @@ class OpenAIResponsesProvider:
                 response_payload = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:2000]
+            detail = _redact_secret(detail, self.api_key)
             raise ProviderError(f"OpenAI API returned HTTP {exc.code}: {detail}") from exc
         except (URLError, TimeoutError, json.JSONDecodeError) as exc:
-            raise ProviderError(f"OpenAI request failed: {exc}") from exc
+            detail = _redact_secret(str(exc), self.api_key)
+            raise ProviderError(f"OpenAI request failed: {detail}") from exc
 
         if response_payload.get("status") == "incomplete":
             reason = response_payload.get("incomplete_details", {}).get("reason", "unknown")
