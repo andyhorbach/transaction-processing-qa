@@ -100,7 +100,10 @@ def author_implementation(run_dir: Path, *, repo_root: Path,
         if base.exists():
             for path in sorted(base.rglob("*.java")):
                 relative = path.relative_to(repo_root).as_posix()
-                source_files.append({"path": relative, "content": path.read_text(encoding="utf-8")})
+                source = path.read_text(encoding="utf-8")
+                if _SECRET_PATTERN.search(source):
+                    raise FactoryError(f"Potential hard-coded secret detected; refusing to send {relative} to the provider")
+                source_files.append({"path": relative, "content": source})
     if sum(len(item["content"]) for item in source_files) > 180_000:
         raise FactoryError("Java source context exceeds the 180,000-character safety limit")
     payload = provider.generate(
