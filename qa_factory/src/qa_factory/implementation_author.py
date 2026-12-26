@@ -46,6 +46,9 @@ def _schema() -> dict[str, Any]:
     }
 
 _ALLOWED = re.compile(r"^src/(main|test)/java/[A-Za-z0-9_./-]+\.java$")
+_SECRET_PATTERN = re.compile(
+    r"""(?i)(?:api[_-]?key|client[_-]?secret|password|access[_-]?token)\s*[:=]\s*['"][^'"]{8,}['"]|-----BEGIN [A-Z ]*PRIVATE KEY-----"""
+)
 
 def _validate_proposal(payload: dict[str, Any], repo_root: Path, requirements: dict[str, Any],
                        risks: dict[str, Any]) -> None:
