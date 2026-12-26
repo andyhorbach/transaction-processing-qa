@@ -280,6 +280,21 @@ def advance(run_dir: Path) -> dict[str, Any]:
                 raise FactoryError(f"Gate blocked: independent audit {field} does not match the run")
         if audit.get("artifact_type") != "independent-audit" or audit.get("recommendation") != "pass":
             raise FactoryError("Gate blocked: independent auditor recommendation must be 'pass'")
+        findings = audit.get("findings", [])
+        if any(item.get("severity") in {"critical", "high"} for item in findings):
+            raise FactoryError("Gate blocked: independent audit contains critical/high findings")
+        import re
+        if not re.fullmatch(r"[0-9a-f]{40}", audit.get("audited_commit", "")):
+            raise FactoryError("Gate blocked: independent audit is missing a full audited commit SHA")
+        for digest_field in ("diff_sha256", "evidence_sha256"):
+            if not re.fullmatch(r"[0-9a-f]{64}", audit.get(digest_field, "")):
+                raise FactoryError(f"Gate blocked: independent audit has invalid {digest_field}")
+        required_evidence = {
+            f"sha256:diff:{audit['diff_sha256']}",
+            f"sha256:evidence:{audit['evidence_sha256']}",
+        }
+        if not required_evidence.issubset(set(artifact.get("evidence", []))):
+            raise FactoryError("Gate blocked: verification report evidence does not match the audited inputs")
         if artifact["outcome"] != "pass":
             raise FactoryError("Gate blocked: verification outcome must be 'pass'")
         _validate_verification_nfr_gate(run_dir, artifact)
