@@ -1,0 +1,97 @@
+# QA Factory — Phase 1
+
+A deterministic, model-independent workflow runner. It does not call an LLM, generate source code, access GitHub, or merge pull requests.
+
+## Requirements
+
+- Python 3.12+
+- pip
+
+## Install
+
+From the repository root:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e "./qa_factory[dev]"
+```
+
+On Windows, activate with `.venv\\Scripts\\activate`.
+
+## Start a run
+
+```bash
+qa-factory init \\
+  --run-dir .qa-factory/runs/CHANGE-001 \\
+  --repository andyhorbach/transaction-processing-qa \\
+  --base-commit <full-git-commit-sha> \\
+  --change-id CHANGE-001 \\
+  --request "Add a new transaction validation rule"
+```
+
+The command creates a run manifest and the initial `artifacts/change-request.json`.
+
+## Workflow
+
+The orchestrator enforces this sequence:
+
+```text
+INTAKE -> ANALYSIS -> RISK_REVIEW -> TEST_DESIGN
+       -> IMPLEMENTATION -> VERIFICATION -> HUMAN_REVIEW
+       -> COMPLETE
+```
+
+Any non-terminal state can be explicitly moved to `BLOCKED`. A human rejection also moves the run to `BLOCKED`.
+
+For each stage, place the corresponding JSON file in the run's `artifacts/` directory:
+
+| Stage being left | Required artifact |
+|---|---|
+| INTAKE | `change-request.json` |
+| ANALYSIS | `requirements-analysis.json` |
+| RISK_REVIEW | `risk-assessment.json` |
+| TEST_DESIGN | `test-plan.json` |
+| IMPLEMENTATION | `implementation-report.json` |
+| VERIFICATION | `verification-report.json` |
+| HUMAN_REVIEW | `human-decision.json` |
+
+Every artifact must match the run's `change_id`, `repository`, and `base_commit`. All artifacts are validated against `schemas/artifact.schema.json`.
+
+Additional gates:
+- Requirements with unresolved ambiguities or a required human decision cannot pass the ANALYSIS gate.
+- Verification must have `outcome: "pass"`.
+- Only an explicit human `decision: "approve"` can complete a run.
+- A human `decision: "reject"` blocks the run.
+
+## Commands
+
+```bash
+qa-factory status .qa-factory/runs/CHANGE-001
+qa-factory validate .qa-factory/runs/CHANGE-001 requirements-analysis
+qa-factory advance .qa-factory/runs/CHANGE-001
+qa-factory block .qa-factory/runs/CHANGE-001 --reason "D-8 needs a product decision"
+```
+
+`advance` passes exactly one gate. It never skips a state. Failed validation leaves the run unchanged.
+
+## Tests
+
+```bash
+cd qa_factory
+python -m pip install -e ".[dev]"
+python -m pytest
+```
+
+The tests cover required artifacts, schema and run-context validation, ambiguity blocking, verification gating, human approval/rejection, and terminal states.
+
+## Deliberate limitations
+
+- No LLM/provider integration.
+- No automatic artifact authoring.
+- No application-code modification.
+- No Git operations or branch writes.
+- No automatic PR approval or merge.
+- No secrets or production data handling.
+
+This phase validates orchestration mechanics before introducing probabilistic agent behaviour.
