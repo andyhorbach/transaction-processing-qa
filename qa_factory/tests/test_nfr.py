@@ -47,6 +47,8 @@ def _requirements_artifact(**overrides: object) -> dict:
         "summary": "NFR test fixture",
         "evidence": [],
         "requirements": [],
+        "nfr_assessment": {"status": "not_applicable", "rationale": "No product NFR applies in this fixture."},
+        "nfrs": [],
         "ambiguities": [],
         "decision_required": False,
     }

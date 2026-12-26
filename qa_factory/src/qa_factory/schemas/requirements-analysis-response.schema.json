@@ -3,25 +3,177 @@
   "title": "Requirements Analyst model response",
   "type": "object",
   "properties": {
-    "summary": { "type": "string" },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
     "requirements": {
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
-          "id": { "type": "string" },
-          "statement": { "type": "string" },
-          "acceptance_criteria": { "type": "array", "items": { "type": "string" } },
-          "source_refs": { "type": "array", "items": { "type": "string" } },
-          "risk_ids": { "type": "array", "items": { "type": "string" } }
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "acceptance_criteria": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "source_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "risk_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         },
-        "required": ["id", "statement", "acceptance_criteria", "source_refs", "risk_ids"],
+        "required": [
+          "id",
+          "statement",
+          "acceptance_criteria",
+          "source_refs",
+          "risk_ids"
+        ],
         "additionalProperties": false
       }
     },
-    "ambiguities": { "type": "array", "items": { "type": "string" } },
-    "decision_required": { "type": "boolean" }
+    "nfr_assessment": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "identified",
+            "not_applicable",
+            "needs_clarification"
+          ]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "status",
+        "rationale"
+      ],
+      "additionalProperties": false
+    },
+    "nfrs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^NFR-[0-9]{3}$"
+          },
+          "category": {
+            "enum": [
+              "performance",
+              "scalability",
+              "availability",
+              "reliability",
+              "security",
+              "privacy",
+              "usability",
+              "accessibility",
+              "maintainability",
+              "compatibility",
+              "portability",
+              "observability",
+              "recoverability",
+              "data_integrity",
+              "cost_efficiency",
+              "other"
+            ]
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "metric": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1
+          },
+          "acceptance_criteria": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "priority": {
+            "enum": [
+              "P1",
+              "P2",
+              "P3"
+            ]
+          },
+          "source_refs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "risk_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "statement",
+          "metric",
+          "target",
+          "acceptance_criteria",
+          "priority",
+          "source_refs",
+          "risk_ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ambiguities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "decision_required": {
+      "type": "boolean"
+    }
   },
-  "required": ["summary", "requirements", "ambiguities", "decision_required"],
+  "required": [
+    "summary",
+    "requirements",
+    "nfr_assessment",
+    "nfrs",
+    "ambiguities",
+    "decision_required"
+  ],
   "additionalProperties": false
 }

@@ -1,6 +1,6 @@
 # QA Factory — Phase 1
 
-A deterministic, model-independent workflow runner. It does not call an LLM, generate source code, access GitHub, or merge pull requests.
+A deterministic workflow runner with opt-in structured model-backed analysis agents. The orchestrator owns validation and state transitions; agents produce run-bound artifacts and cannot write application code, operate Git, or merge pull requests.
 
 ## Requirements
 
@@ -164,5 +164,5 @@ for the machine-readable catalogue. NFR regression tests live in
 suite blocks live provider HTTP requests by default; provider-specific tests use local mocks.
 
 This baseline applies to QA Factory infrastructure, not to the product-level NFRs of each
-proposed transaction-processing change. Change-specific NFR extraction and traceability remain
-a planned workflow extension.
+proposed transaction-processing change. Product-level NFR extraction and traceability are
+implemented separately in the change-specific NFR workflow documented above.
