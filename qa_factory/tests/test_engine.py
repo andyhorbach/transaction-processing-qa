@@ -38,6 +38,44 @@ def artifact(artifact_type: str, **fields: object) -> dict:
 
 
 def write_artifact(run_dir: Path, name: str, payload: dict) -> None:
+    if name == "implementation-report":
+        proposal = {
+            "artifact_type": "implementation-proposal",
+            "schema_version": "1.0",
+            "change_id": CHANGE_ID,
+            "repository": REPOSITORY,
+            "base_commit": BASE_COMMIT,
+            "mode": "proposal_only",
+            "summary": "Test fixture proposal",
+            "files": [],
+            "limitations": [],
+        }
+        (run_dir / "artifacts" / "implementation-proposal.json").write_text(
+            json.dumps(proposal), encoding="utf-8"
+        )
+    if name == "verification-report":
+        diff_sha = "a" * 64
+        evidence_sha = "b" * 64
+        audit = {
+            "artifact_type": "independent-audit",
+            "schema_version": "1.0",
+            "change_id": CHANGE_ID,
+            "repository": REPOSITORY,
+            "base_commit": BASE_COMMIT,
+            "recommendation": "pass",
+            "audited_commit": "c" * 40,
+            "diff_sha256": diff_sha,
+            "evidence_sha256": evidence_sha,
+            "findings": [],
+        }
+        (run_dir / "artifacts" / "independent-audit.json").write_text(
+            json.dumps(audit), encoding="utf-8"
+        )
+        payload["evidence"] = [
+            *payload.get("evidence", []),
+            f"sha256:diff:{diff_sha}",
+            f"sha256:evidence:{evidence_sha}",
+        ]
     path = run_dir / "artifacts" / f"{name}.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
