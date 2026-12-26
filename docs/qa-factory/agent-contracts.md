@@ -88,6 +88,33 @@ The Author cannot change `main`, change branch protection, weaken existing asser
 ### Gate
 The Auditor must challenge the Author's assumptions and independently inspect the diff and evidence. Missing evidence is not a pass.
 
+## 4. Implementation Author
+
+### Inputs
+- Decision-complete change request, requirements, risk assessment, and test plan.
+- Authoritative API contract and risk inventory.
+- Java production and test source inventory.
+
+### Outputs
+- Proposal-only file bundle with complete contents, operation, rationale, and requirement/risk IDs.
+- Explicit limitations; no claimed test execution.
+
+### Gate
+Only Java production/test source paths are allowed. The proposal must contain both production and test files and only known traceability IDs. The Author cannot write the repository, invoke Git, create branches/PRs, or merge.
+
+## 5. Independent Quality Auditor
+
+### Inputs
+- Original request, approved requirements, risks, and test plan.
+- Implementation proposal and exact applied diff.
+- Raw CI/test evidence and full audited commit SHA.
+
+### Outputs
+- Evidence-backed findings, command references, per-NFR results, diff/evidence hashes, and pass/fail recommendation.
+
+### Gate
+The diff file paths must exactly match the proposal. Empty diff/evidence, missing NFR results, failed NFRs, or critical/high findings cannot pass. The Auditor cannot edit files or execute commands. Human review remains mandatory.
+
 ## Human decision record
 
 Some decisions cannot be delegated to agents. Record:
