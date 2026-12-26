@@ -122,7 +122,7 @@ The system must support a deterministic dry-run mode using fixture inputs and re
 
 - **Phase 0 (merged in PR #1):** architecture, role contracts, baseline GitHub Actions CI.
 - **Phase 1 (implemented in the current branch):** deterministic Python orchestrator, JSON Schema artifact validation, guarded transitions, CLI, and automated tests; no LLM calls.
-- **Phase 2:** provider adapter and Requirements Analyst / Test Designer.
+- **Phase 2 (in progress):** opt-in OpenAI Responses provider adapter and Requirements Analyst. The first deliverable is requirements analysis only; Test Designer remains a later increment.
 - **Phase 3:** isolated branch authoring and independent Auditor.
 - **Phase 4:** mutation testing, fault injection, richer reporting, and policy hardening.
 
@@ -133,3 +133,21 @@ The system must support a deterministic dry-run mode using fixture inputs and re
 - No model API key or paid model dependency.
 - No modification to the existing application or test suite.
 - No claim that agents have executed or validated code merely by generating a plan.
+
+## 11. Phase 2 — Requirements Analyst boundary
+
+The Requirements Analyst is the first model-backed role. It receives only the
+change-request artifact and the two authoritative documents:
+docs/api-contract.md and docs/risk-analysis.md. It does not inspect Java
+implementation code. It emits structured requirements, acceptance criteria,
+source references, risk IDs, and ambiguities.
+
+The OpenAI Responses adapter is opt-in at the CLI. Invoking it may incur API
+charges; the deterministic test suite uses a fake provider and makes no network
+calls. Structured output is schema-validated, then validated again against the
+run artifact schema. The agent has no tools for source-code writes, Git, PRs,
+or merges.
+
+D-8 is explicitly escalated whenever relevant to the request. R-21 remains
+accepted under D-11. D-13/R-20 remains deferred. No agent may resolve those
+decisions by inference.

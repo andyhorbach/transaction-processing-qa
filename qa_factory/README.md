@@ -95,3 +95,30 @@ The tests cover required artifacts, schema and run-context validation, ambiguity
 - No secrets or production data handling.
 
 This phase validates orchestration mechanics before introducing probabilistic agent behaviour. The CLI records a human-decision artifact but does not authenticate the person who created it; approval must therefore be supplied and reviewed through the repository's normal human review process.
+
+## Requirements Analyst (Phase 2)
+
+The first agent reads the run change-request artifact plus the authoritative
+API contract and risk analysis, then writes artifacts/requirements-analysis.json.
+It does not read application code as an oracle and cannot modify source code,
+Git branches, or pull requests.
+
+The OpenAI provider is opt-in and makes a billable API request. No API call is
+made by init, status, validate, advance, or the test suite.
+
+```bash
+export OPENAI_API_KEY="..."
+# Optional: export OPENAI_MODEL="..."
+qa-factory analyze-requirements .qa-factory/runs/CHANGE-001 \
+  --repo-root . \
+  --provider openai
+```
+
+The agent output is validated against a strict response schema and then the
+existing run-bound artifact schema. The orchestrator still blocks the ANALYSIS
+gate when ambiguities or human decisions remain. D-8 must stay open until a
+human resolves the replay-response contract. R-21 remains accepted under D-11;
+D-13/R-20 remains deferred.
+
+Model refusals, incomplete responses, transport failures, and invalid JSON are
+reported as errors; they are not converted into successful artifacts.

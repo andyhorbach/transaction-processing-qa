@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Requirements Analyst model response",
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string" },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "statement": { "type": "string" },
+          "acceptance_criteria": { "type": "array", "items": { "type": "string" } },
+          "source_refs": { "type": "array", "items": { "type": "string" } },
+          "risk_ids": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["id", "statement", "acceptance_criteria", "source_refs", "risk_ids"],
+        "additionalProperties": false
+      }
+    },
+    "ambiguities": { "type": "array", "items": { "type": "string" } },
+    "decision_required": { "type": "boolean" }
+  },
+  "required": ["summary", "requirements", "ambiguities", "decision_required"],
+  "additionalProperties": false
+}

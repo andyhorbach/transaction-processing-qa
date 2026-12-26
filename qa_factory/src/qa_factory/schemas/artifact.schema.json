@@ -3,195 +3,481 @@
   "$id": "https://andyhorbach.github.io/transaction-processing-qa/artifact.schema.json",
   "title": "QA Factory artifact",
   "oneOf": [
-    { "$ref": "#/$defs/changeRequest" },
-    { "$ref": "#/$defs/requirementsAnalysis" },
-    { "$ref": "#/$defs/riskAssessment" },
-    { "$ref": "#/$defs/testPlan" },
-    { "$ref": "#/$defs/implementationReport" },
-    { "$ref": "#/$defs/verificationReport" },
-    { "$ref": "#/$defs/humanDecision" }
+    {
+      "$ref": "#/$defs/changeRequest"
+    },
+    {
+      "$ref": "#/$defs/requirementsAnalysis"
+    },
+    {
+      "$ref": "#/$defs/riskAssessment"
+    },
+    {
+      "$ref": "#/$defs/testPlan"
+    },
+    {
+      "$ref": "#/$defs/implementationReport"
+    },
+    {
+      "$ref": "#/$defs/verificationReport"
+    },
+    {
+      "$ref": "#/$defs/humanDecision"
+    }
   ],
   "$defs": {
     "base": {
       "type": "object",
       "properties": {
-        "artifact_type": { "type": "string" },
-        "schema_version": { "const": "1.0" },
-        "change_id": { "type": "string", "minLength": 1 },
-        "repository": { "type": "string", "pattern": "^[^/]+/[^/]+$" },
-        "base_commit": { "type": "string", "minLength": 7 },
-        "status": { "enum": ["complete", "needs_human_decision", "blocked"] },
-        "summary": { "type": "string", "minLength": 1 },
-        "evidence": { "type": "array", "items": { "type": "string" } }
+        "artifact_type": {
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "change_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repository": {
+          "type": "string",
+          "pattern": "^[^/]+/[^/]+$"
+        },
+        "base_commit": {
+          "type": "string",
+          "minLength": 7
+        },
+        "status": {
+          "enum": [
+            "complete",
+            "needs_human_decision",
+            "blocked"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       },
-      "required": ["artifact_type", "schema_version", "change_id", "repository", "base_commit", "status", "summary", "evidence"]
+      "required": [
+        "artifact_type",
+        "schema_version",
+        "change_id",
+        "repository",
+        "base_commit",
+        "status",
+        "summary",
+        "evidence"
+      ]
     },
     "changeRequest": {
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        {
+          "$ref": "#/$defs/base"
+        },
         {
           "type": "object",
           "properties": {
-            "artifact_type": { "const": "change-request" },
-            "request_text": { "type": "string", "minLength": 1 },
-            "in_scope": { "type": "array", "items": { "type": "string" } },
-            "out_of_scope": { "type": "array", "items": { "type": "string" } }
+            "artifact_type": {
+              "const": "change-request"
+            },
+            "request_text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in_scope": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "out_of_scope": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           },
-          "required": ["request_text", "in_scope", "out_of_scope"]
+          "required": [
+            "request_text",
+            "in_scope",
+            "out_of_scope"
+          ]
         }
       ]
     },
     "requirementsAnalysis": {
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        {
+          "$ref": "#/$defs/base"
+        },
         {
           "type": "object",
           "properties": {
-            "artifact_type": { "const": "requirements-analysis" },
+            "artifact_type": {
+              "const": "requirements-analysis"
+            },
             "requirements": {
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
-                  "id": { "type": "string", "minLength": 1 },
-                  "statement": { "type": "string", "minLength": 1 },
-                  "acceptance_criteria": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "statement": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "acceptance_criteria": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "source_refs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "risk_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
                 },
-                "required": ["id", "statement", "acceptance_criteria"],
+                "required": [
+                  "id",
+                  "statement",
+                  "acceptance_criteria"
+                ],
                 "additionalProperties": false
               }
             },
-            "ambiguities": { "type": "array", "items": { "type": "string" } },
-            "decision_required": { "type": "boolean" }
+            "ambiguities": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "decision_required": {
+              "type": "boolean"
+            }
           },
-          "required": ["requirements", "ambiguities", "decision_required"]
+          "required": [
+            "requirements",
+            "ambiguities",
+            "decision_required"
+          ]
         }
       ]
     },
     "riskAssessment": {
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        {
+          "$ref": "#/$defs/base"
+        },
         {
           "type": "object",
           "properties": {
-            "artifact_type": { "const": "risk-assessment" },
+            "artifact_type": {
+              "const": "risk-assessment"
+            },
             "risks": {
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
-                  "risk_id": { "type": "string", "minLength": 1 },
-                  "description": { "type": "string", "minLength": 1 },
-                  "impact": { "enum": ["low", "medium", "high", "critical"] },
-                  "likelihood": { "enum": ["low", "medium", "high"] },
-                  "mitigation": { "type": "string", "minLength": 1 },
-                  "coverage": { "enum": ["automated", "manual", "accepted", "deferred"] }
+                  "risk_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "impact": {
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high",
+                      "critical"
+                    ]
+                  },
+                  "likelihood": {
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "mitigation": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "coverage": {
+                    "enum": [
+                      "automated",
+                      "manual",
+                      "accepted",
+                      "deferred"
+                    ]
+                  }
                 },
-                "required": ["risk_id", "description", "impact", "likelihood", "mitigation", "coverage"],
+                "required": [
+                  "risk_id",
+                  "description",
+                  "impact",
+                  "likelihood",
+                  "mitigation",
+                  "coverage"
+                ],
                 "additionalProperties": false
               }
             }
           },
-          "required": ["risks"]
+          "required": [
+            "risks"
+          ]
         }
       ]
     },
     "testPlan": {
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        {
+          "$ref": "#/$defs/base"
+        },
         {
           "type": "object",
           "properties": {
-            "artifact_type": { "const": "test-plan" },
+            "artifact_type": {
+              "const": "test-plan"
+            },
             "scenarios": {
               "type": "array",
               "minItems": 1,
               "items": {
                 "type": "object",
                 "properties": {
-                  "id": { "type": "string", "minLength": 1 },
-                  "title": { "type": "string", "minLength": 1 },
-                  "requirement_ids": { "type": "array", "items": { "type": "string" } },
-                  "risk_ids": { "type": "array", "items": { "type": "string" } },
-                  "test_type": { "enum": ["positive", "negative", "boundary", "state", "concurrency", "security", "end_to_end"] },
-                  "setup": { "type": "string" },
-                  "action": { "type": "string", "minLength": 1 },
-                  "expected_result": { "type": "string", "minLength": 1 }
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "requirement_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "risk_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "test_type": {
+                    "enum": [
+                      "positive",
+                      "negative",
+                      "boundary",
+                      "state",
+                      "concurrency",
+                      "security",
+                      "end_to_end"
+                    ]
+                  },
+                  "setup": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "expected_result": {
+                    "type": "string",
+                    "minLength": 1
+                  }
                 },
-                "required": ["id", "title", "requirement_ids", "risk_ids", "test_type", "setup", "action", "expected_result"],
+                "required": [
+                  "id",
+                  "title",
+                  "requirement_ids",
+                  "risk_ids",
+                  "test_type",
+                  "setup",
+                  "action",
+                  "expected_result"
+                ],
                 "additionalProperties": false
               }
             }
           },
-          "required": ["scenarios"]
+          "required": [
+            "scenarios"
+          ]
         }
       ]
     },
     "implementationReport": {
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        {
+          "$ref": "#/$defs/base"
+        },
         {
           "type": "object",
           "properties": {
-            "artifact_type": { "const": "implementation-report" },
-            "changed_files": { "type": "array", "items": { "type": "string" } },
+            "artifact_type": {
+              "const": "implementation-report"
+            },
+            "changed_files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "commands": {
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
-                  "command": { "type": "string", "minLength": 1 },
-                  "exit_code": { "type": "integer" }
+                  "command": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "exit_code": {
+                    "type": "integer"
+                  }
                 },
-                "required": ["command", "exit_code"],
+                "required": [
+                  "command",
+                  "exit_code"
+                ],
                 "additionalProperties": false
               }
             },
-            "limitations": { "type": "array", "items": { "type": "string" } }
+            "limitations": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           },
-          "required": ["changed_files", "commands", "limitations"]
+          "required": [
+            "changed_files",
+            "commands",
+            "limitations"
+          ]
         }
       ]
     },
     "verificationReport": {
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        {
+          "$ref": "#/$defs/base"
+        },
         {
           "type": "object",
           "properties": {
-            "artifact_type": { "const": "verification-report" },
-            "outcome": { "enum": ["pass", "fail"] },
-            "commands": { "type": "array", "items": { "type": "string" } },
+            "artifact_type": {
+              "const": "verification-report"
+            },
+            "outcome": {
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            },
+            "commands": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "findings": {
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
-                  "severity": { "enum": ["critical", "high", "medium", "low"] },
-                  "description": { "type": "string", "minLength": 1 },
-                  "evidence": { "type": "string", "minLength": 1 }
+                  "severity": {
+                    "enum": [
+                      "critical",
+                      "high",
+                      "medium",
+                      "low"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "minLength": 1
+                  }
                 },
-                "required": ["severity", "description", "evidence"],
+                "required": [
+                  "severity",
+                  "description",
+                  "evidence"
+                ],
                 "additionalProperties": false
               }
             }
           },
-          "required": ["outcome", "commands", "findings"]
+          "required": [
+            "outcome",
+            "commands",
+            "findings"
+          ]
         }
       ]
     },
     "humanDecision": {
       "allOf": [
-        { "$ref": "#/$defs/base" },
+        {
+          "$ref": "#/$defs/base"
+        },
         {
           "type": "object",
           "properties": {
-            "artifact_type": { "const": "human-decision" },
-            "decision": { "enum": ["approve", "reject"] },
-            "rationale": { "type": "string", "minLength": 1 },
-            "decision_owner": { "type": "string", "minLength": 1 }
+            "artifact_type": {
+              "const": "human-decision"
+            },
+            "decision": {
+              "enum": [
+                "approve",
+                "reject"
+              ]
+            },
+            "rationale": {
+              "type": "string",
+              "minLength": 1
+            },
+            "decision_owner": {
+              "type": "string",
+              "minLength": 1
+            }
           },
-          "required": ["decision", "rationale", "decision_owner"]
+          "required": [
+            "decision",
+            "rationale",
+            "decision_owner"
+          ]
         }
       ]
     }
