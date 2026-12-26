@@ -10,6 +10,8 @@ from pathlib import Path
 from qa_factory.engine import FactoryError, advance, block_run, create_run, load_run, validate_artifact
 from qa_factory.providers import OpenAIResponsesProvider, ProviderError
 from qa_factory.requirements_analyst import analyze_requirements
+from qa_factory.risk_analyst import assess_risks
+from qa_factory.test_designer import design_tests
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -42,6 +44,18 @@ def build_parser() -> argparse.ArgumentParser:
     analyst.add_argument("--provider", choices=["openai"], default="openai")
     analyst.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL or gpt-6.3-astra")
 
+    risk = commands.add_parser("assess-risks", help="run the Risk Analyst (makes a paid API call)")
+    risk.add_argument("run_dir", type=Path)
+    risk.add_argument("--repo-root", type=Path, required=True)
+    risk.add_argument("--provider", choices=["openai"], default="openai")
+    risk.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
+
+    designer = commands.add_parser("design-tests", help="run the Test Designer (makes a paid API call)")
+    designer.add_argument("run_dir", type=Path)
+    designer.add_argument("--repo-root", type=Path, required=True)
+    designer.add_argument("--provider", choices=["openai"], default="openai")
+    designer.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
+
     step = commands.add_parser("advance", help="pass the current gate and advance one state")
     step.add_argument("run_dir", type=Path)
 
@@ -68,6 +82,12 @@ def main() -> int:
         elif args.command == "analyze-requirements":
             provider = OpenAIResponsesProvider(model=args.model)
             result = analyze_requirements(args.run_dir, repo_root=args.repo_root, provider=provider)
+        elif args.command == "assess-risks":
+            provider = OpenAIResponsesProvider(model=args.model)
+            result = assess_risks(args.run_dir, repo_root=args.repo_root, provider=provider)
+        elif args.command == "design-tests":
+            provider = OpenAIResponsesProvider(model=args.model)
+            result = design_tests(args.run_dir, repo_root=args.repo_root, provider=provider)
         elif args.command == "advance":
             result = advance(args.run_dir)
         elif args.command == "block":
