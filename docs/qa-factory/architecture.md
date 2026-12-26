@@ -165,3 +165,34 @@ Expected results must be observable and contract-derived, never inferred from im
 
 Both agents use the same explicit opt-in provider adapter. Their tests use fake providers
 and never call external APIs. They cannot write application code or perform GitHub actions.
+
+## 13. Non-functional requirements baseline
+
+The first NFR baseline is defined for the QA Factory itself, not for the transaction-processing
+application under test. The authoritative, machine-readable catalogue is
+[`nfr-baseline.json`](./nfr-baseline.json); the rationale, scope, acceptance criteria, and
+enforcement limits are documented in [`nfr-baseline.md`](./nfr-baseline.md).
+
+The baseline currently covers:
+
+- credential redaction and provider isolation;
+- no live model-provider calls from tests or CI;
+- fail-closed state transitions;
+- complete/atomic JSON artifact publication;
+- auditable state transitions and explicit block reasons;
+- deterministic artifact validation and gate decisions;
+- alignment between the declared Python minimum and CI runtime.
+
+Each automated NFR maps to an executable pytest test. The shared pytest fixture blocks the
+provider HTTP transport by default; tests that need to exercise provider error handling replace
+it with a local mocked response. The existing Python CI job runs the entire test directory, so
+these checks execute with the normal QA Factory regression suite and require no API key.
+
+Scope limitations are explicit: this baseline does not yet assess change-specific product NFRs,
+does not provide tamper-proof audit storage, and does not define performance budgets without a
+representative benchmark workload. The next workflow extension should add change-specific NFR
+extraction and traceability to the Requirements Analyst, Risk Analyst, Test Designer, and
+verification artifacts.
+
+The repository's `main` branch is not currently protected. Therefore CI failures are visible
+on pull requests but are not technically configured as a required merge status check yet.

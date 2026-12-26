@@ -62,7 +62,7 @@ Additional gates:
 - Requirements with unresolved ambiguities or a required human decision cannot pass the ANALYSIS gate.
 - Verification must have `outcome: "pass"`.
 - Only an explicit human `decision: "approve"` can complete a run.
-- A human `decision: "reject"` blocks the run.
+- A human `decision: "reject"` blocks a run.
 
 ## Commands
 
@@ -83,14 +83,13 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
-The tests cover required artifacts, schema and run-context validation, ambiguity blocking, verification gating, human approval/rejection, and terminal states.
+The tests cover required artifacts, schema and run-context validation, ambiguity blocking, verification gating, human approval/rejection, terminal states, and the QA Factory NFR baseline.
 
 ## Deliberate limitations
 
-- No LLM/provider integration.
 - No automatic artifact authoring.
 - No application-code modification.
-- No Git operations or branch writes.
+- No Git operations or branch writes by the orchestrator.
 - No automatic PR approval or merge.
 - No secrets or production data handling.
 
@@ -150,3 +149,20 @@ the contract, not implementation code.
 Both commands explicitly invoke the OpenAI provider and may incur API charges. CI uses
 fake providers and makes no network calls. Neither agent can edit application source,
 operate Git, create or approve PRs, or merge changes.
+
+## Non-Functional Requirements baseline
+
+The QA Factory has a separate NFR baseline for the tooling itself. It defines testable
+requirements for credential redaction, zero live provider calls in CI, fail-closed gates,
+artifact integrity, transition auditability, deterministic validation, and Python runtime
+compatibility.
+
+See [`docs/qa-factory/nfr-baseline.md`](../docs/qa-factory/nfr-baseline.md) for the rationale
+and enforcement policy and [`docs/qa-factory/nfr-baseline.json`](../docs/qa-factory/nfr-baseline.json)
+for the machine-readable catalogue. NFR regression tests live in
+`qa_factory/tests/test_nfr.py` and run as part of the standard pytest command above. The test
+suite blocks live provider HTTP requests by default; provider-specific tests use local mocks.
+
+This baseline applies to QA Factory infrastructure, not to the product-level NFRs of each
+proposed transaction-processing change. Change-specific NFR extraction and traceability remain
+a planned workflow extension.
