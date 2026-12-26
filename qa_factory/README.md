@@ -122,3 +122,31 @@ D-13/R-20 remains deferred.
 
 Model refusals, incomplete responses, transport failures, and invalid JSON are
 reported as errors; they are not converted into successful artifacts.
+
+## Risk Analyst and Test Designer
+
+After the Requirements Analyst has produced a decision-complete artifact and the run
+has advanced to RISK_REVIEW, run:
+
+```bash
+qa-factory assess-risks .qa-factory/runs/CHANGE-001 --repo-root . --provider openai
+```
+
+This maps requirements to existing R-IDs and classifies coverage as automated, manual,
+accepted, or deferred. Unknown risk IDs are rejected. R-21 must remain accepted when
+present; R-20 must remain deferred when present. Requirement-linked risks cannot be omitted.
+
+After advancing to TEST_DESIGN, run:
+
+```bash
+qa-factory design-tests .qa-factory/runs/CHANGE-001 --repo-root . --provider openai
+```
+
+The Test Designer consumes requirements, risk assessment, and the API contract. The
+orchestrator rejects unknown traceability IDs, missing requirement coverage, and any
+automated risk without at least one linked scenario. Expected results must come from
+the contract, not implementation code.
+
+Both commands explicitly invoke the OpenAI provider and may incur API charges. CI uses
+fake providers and makes no network calls. Neither agent can edit application source,
+operate Git, create or approve PRs, or merge changes.
