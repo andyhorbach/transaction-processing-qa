@@ -103,6 +103,14 @@ def main() -> int:
         elif args.command == "design-tests":
             provider = OpenAIResponsesProvider(model=args.model)
             result = design_tests(args.run_dir, repo_root=args.repo_root, provider=provider)
+        elif args.command == "author-implementation":
+            provider = OpenAIResponsesProvider(model=args.model)
+            result = author_implementation(args.run_dir, repo_root=args.repo_root, provider=provider)
+        elif args.command == "audit-implementation":
+            provider = OpenAIResponsesProvider(model=args.model)
+            result = audit_implementation(
+                args.run_dir, diff_file=args.diff_file, evidence_file=args.evidence_file, provider=provider
+            )
         elif args.command == "advance":
             result = advance(args.run_dir)
         elif args.command == "block":
