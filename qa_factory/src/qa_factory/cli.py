@@ -68,6 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
     auditor.add_argument("run_dir", type=Path)
     auditor.add_argument("--diff-file", type=Path, required=True)
     auditor.add_argument("--evidence-file", type=Path, required=True)
+    auditor.add_argument("--commit-sha", required=True, help="full SHA of the commit represented by the diff")
     auditor.add_argument("--provider", choices=["openai"], default="openai")
     auditor.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
 
@@ -109,7 +110,8 @@ def main() -> int:
         elif args.command == "audit-implementation":
             provider = OpenAIResponsesProvider(model=args.model)
             result = audit_implementation(
-                args.run_dir, diff_file=args.diff_file, evidence_file=args.evidence_file, provider=provider
+                args.run_dir, diff_file=args.diff_file, evidence_file=args.evidence_file,
+                commit_sha=args.commit_sha, provider=provider
             )
         elif args.command == "advance":
             result = advance(args.run_dir)
