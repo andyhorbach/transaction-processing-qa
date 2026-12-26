@@ -263,7 +263,23 @@ def advance(run_dir: Path) -> dict[str, Any]:
     if artifact_name == "test-plan":
         _validate_test_plan_nfr_gate(run_dir, artifact)
 
+    if artifact_name == "implementation-report":
+        proposal = _read_json(run_dir / "artifacts" / "implementation-proposal.json")
+        run_context = load_run(run_dir)
+        for field in ("change_id", "repository", "base_commit"):
+            if proposal.get(field) != run_context[field]:
+                raise FactoryError(f"Gate blocked: implementation proposal {field} does not match the run")
+        if proposal.get("artifact_type") != "implementation-proposal" or proposal.get("mode") != "proposal_only":
+            raise FactoryError("Gate blocked: a valid proposal-only implementation artifact is required")
+
     if artifact_name == "verification-report":
+        audit = _read_json(run_dir / "artifacts" / "independent-audit.json")
+        run_context = load_run(run_dir)
+        for field in ("change_id", "repository", "base_commit"):
+            if audit.get(field) != run_context[field]:
+                raise FactoryError(f"Gate blocked: independent audit {field} does not match the run")
+        if audit.get("artifact_type") != "independent-audit" or audit.get("recommendation") != "pass":
+            raise FactoryError("Gate blocked: independent auditor recommendation must be 'pass'")
         if artifact["outcome"] != "pass":
             raise FactoryError("Gate blocked: verification outcome must be 'pass'")
         _validate_verification_nfr_gate(run_dir, artifact)
