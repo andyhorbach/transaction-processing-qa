@@ -5,9 +5,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError
 
-from qa_factory.engine import FactoryError, _read_json, _write_json, load_run, validate_artifact
+from qa_factory.engine import FactoryError, _write_json, load_run, validate_artifact
 from qa_factory.providers import StructuredProvider
 
 
@@ -108,7 +108,10 @@ def analyze_requirements(
         input_text=input_text,
         schema=_response_schema(),
     )
-    Draft202012Validator(_response_schema()).validate(payload)
+    try:
+        Draft202012Validator(_response_schema()).validate(payload)
+    except ValidationError as exc:
+        raise FactoryError(f"Requirements Analyst output failed response schema validation: {exc.message}") from exc
 
     artifact = {
         "artifact_type": "requirements-analysis",
