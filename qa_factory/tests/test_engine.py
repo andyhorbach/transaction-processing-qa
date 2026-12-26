@@ -82,9 +82,10 @@ def test_create_run_starts_at_intake_and_creates_change_request(tmp_path: Path) 
 
 def test_cannot_advance_without_required_artifact(tmp_path: Path) -> None:
     run_dir = make_run(tmp_path)
+    advance(run_dir)  # The initial change-request artifact passes INTAKE.
 
     with pytest.raises(FactoryError, match="does not exist"):
-        advance(run_dir)
+        advance(run_dir)  # ANALYSIS requires requirements-analysis.json.
 
 
 def test_requirements_with_ambiguity_cannot_pass_gate(tmp_path: Path) -> None:
