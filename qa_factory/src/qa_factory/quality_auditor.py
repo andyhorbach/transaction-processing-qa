@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -55,7 +56,41 @@ def _schema() -> dict[str, Any]:
         "additionalProperties": False
     }
 
-def audit_implementation(run_dir: Path, *, diff_file: Path, evidence_file: Path,
+def _validate_checkout(repo_root: Path, commit_sha: str) -> tuple[str, str]:
+    root = repo_root.resolve()
+    try:
+        actual_sha = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise FactoryError(f"Unable to identify the audited Git checkout: {exc}") from exc
+    if actual_sha != commit_sha:
+        raise FactoryError(f"Audited commit mismatch: checkout is {actual_sha}, requested {commit_sha}")
+    contract_path = root / "docs" / "api-contract.md"
+    risk_path = root / "docs" / "risk-analysis.md"
+    if not contract_path.is_file() or not risk_path.is_file():
+        raise FactoryError("Auditor requires docs/api-contract.md and docs/risk-analysis.md")
+    return contract_path.read_text(encoding="utf-8"), risk_path.read_text(encoding="utf-8")
+
+
+def _validate_applied_files(proposal: dict[str, Any], repo_root: Path) -> None:
+    root = repo_root.resolve()
+    allowed = re.compile(r"^src/(main|test)/java/[A-Za-z0-9_./-]+\\.java$")
+    for item in proposal.get("files", []):
+        relative = item.get("path", "")
+        candidate = Path(relative)
+        if candidate.is_absolute() or ".." in candidate.parts or not allowed.fullmatch(relative):
+            raise FactoryError(f"Auditor rejected a disallowed proposal path: {relative}")
+        actual_path = (root / candidate).resolve()
+        if root not in actual_path.parents or not actual_path.is_file():
+            raise FactoryError(f"Applied implementation file is missing or outside the checkout: {relative}")
+        actual_content = actual_path.read_text(encoding="utf-8")
+        if actual_content != item.get("content"):
+            raise FactoryError(f"Applied file content differs from the author proposal: {relative}")
+
+
+def audit_implementation(run_dir: Path, *, repo_root: Path, diff_file: Path, evidence_file: Path,
                          commit_sha: str, provider: StructuredProvider) -> dict[str, Any]:
     run = load_run(run_dir)
     if run["current_state"] != "VERIFICATION":
@@ -64,7 +99,7 @@ def audit_implementation(run_dir: Path, *, diff_file: Path, evidence_file: Path,
     requirements = validate_artifact(run_dir, "requirements-analysis")
     risks = validate_artifact(run_dir, "risk-assessment")
     plan = validate_artifact(run_dir, "test-plan")
-    implementation = validate_artifact(run_dir, "implementation-report")
+    validate_artifact(run_dir, "implementation-report")
     proposal_path = run_dir / "artifacts" / "implementation-proposal.json"
     try:
         proposal = json.loads(proposal_path.read_text(encoding="utf-8"))
@@ -85,6 +120,8 @@ def audit_implementation(run_dir: Path, *, diff_file: Path, evidence_file: Path,
         raise FactoryError("Raw test evidence must explicitly identify the audited commit SHA")
     if not re.fullmatch(r"[0-9a-f]{40}", commit_sha):
         raise FactoryError("Audited commit must be a full 40-character Git SHA")
+    contract, risk_inventory = _validate_checkout(repo_root, commit_sha)
+    _validate_applied_files(proposal, repo_root)
     proposed_paths = {item["path"] for item in proposal.get("files", [])}
     diff_paths = set(re.findall(r"^\x2b\x2b\x2b b/(.+)$", diff, flags=re.MULTILINE))
     if not diff_paths or diff_paths != proposed_paths:
