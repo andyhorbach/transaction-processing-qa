@@ -22,11 +22,11 @@ On Windows, activate with `.venv\\Scripts\\activate`.
 ## Start a run
 
 ```bash
-qa-factory init \\
-  --run-dir .qa-factory/runs/CHANGE-001 \\
-  --repository andyhorbach/transaction-processing-qa \\
-  --base-commit <full-git-commit-sha> \\
-  --change-id CHANGE-001 \\
+qa-factory init \
+  --run-dir .qa-factory/runs/CHANGE-001 \
+  --repository andyhorbach/transaction-processing-qa \
+  --base-commit <full-git-commit-sha> \
+  --change-id CHANGE-001 \
   --request "Add a new transaction validation rule"
 ```
 
@@ -94,4 +94,4 @@ The tests cover required artifacts, schema and run-context validation, ambiguity
 - No automatic PR approval or merge.
 - No secrets or production data handling.
 
-This phase validates orchestration mechanics before introducing probabilistic agent behaviour.
+This phase validates orchestration mechanics before introducing probabilistic agent behaviour. The CLI records a human-decision artifact but does not authenticate the person who created it; approval must therefore be supplied and reviewed through the repository's normal human review process.
