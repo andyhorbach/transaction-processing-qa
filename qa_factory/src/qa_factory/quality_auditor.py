@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -55,7 +56,7 @@ def _schema() -> dict[str, Any]:
     }
 
 def audit_implementation(run_dir: Path, *, diff_file: Path, evidence_file: Path,
-                         provider: StructuredProvider) -> dict[str, Any]:
+                         commit_sha: str, provider: StructuredProvider) -> dict[str, Any]:
     run = load_run(run_dir)
     if run["current_state"] != "VERIFICATION":
         raise FactoryError(f"Independent Auditor can run only in VERIFICATION, got {run['current_state']}")
@@ -80,6 +81,12 @@ def audit_implementation(run_dir: Path, *, diff_file: Path, evidence_file: Path,
     evidence = evidence_file.read_text(encoding="utf-8")
     if not diff.strip() or not evidence.strip():
         raise FactoryError("Auditor refuses empty diff or test evidence")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit_sha):
+        raise FactoryError("Audited commit must be a full 40-character Git SHA")
+    proposed_paths = {item["path"] for item in proposal.get("files", [])}
+    diff_paths = set(re.findall(r"^\\+\\+\\+ b/(.+)$", diff, flags=re.MULTILINE))
+    if not diff_paths or diff_paths != proposed_paths:
+        raise FactoryError("Applied diff paths must exactly match the Implementation Author proposal")
     diff_sha = hashlib.sha256(diff.encode("utf-8")).hexdigest()
     evidence_sha = hashlib.sha256(evidence.encode("utf-8")).hexdigest()
     payload = provider.generate(
@@ -99,6 +106,8 @@ def audit_implementation(run_dir: Path, *, diff_file: Path, evidence_file: Path,
         Draft202012Validator(_schema()).validate(payload)
     except ValidationError as exc:
         raise FactoryError(f"Independent Auditor output failed schema validation: {exc.message}") from exc
+    if not payload["commands"]:
+        raise FactoryError("Auditor must cite at least one command from the supplied raw test evidence")
     expected_nfrs = {item["id"] for item in requirements["nfrs"]}
     result_ids = [item["nfr_id"] for item in payload["nfr_results"]]
     if len(result_ids) != len(set(result_ids)) or set(result_ids) != expected_nfrs:
@@ -114,6 +123,7 @@ def audit_implementation(run_dir: Path, *, diff_file: Path, evidence_file: Path,
         "repository": run["repository"],
         "base_commit": run["base_commit"],
         "recommendation": payload["outcome"],
+        "audited_commit": commit_sha,
         "summary": payload["summary"],
         "diff_sha256": diff_sha,
         "evidence_sha256": evidence_sha,
