@@ -70,6 +70,8 @@ def test_analyst_writes_context_bound_artifact(tmp_path: Path) -> None:
 
     assert result["change_id"] == "CHANGE-ANALYST"
     assert result["requirements"][0]["risk_ids"] == ["R-07"]
+    assert result["decision_required"] is True
+    assert any("D-8" in item for item in result["ambiguities"])
     assert len(fake.calls) == 1
     assert "D-8" in fake.calls[0][0]
     assert "docs/api-contract.md" in fake.calls[0][1]
