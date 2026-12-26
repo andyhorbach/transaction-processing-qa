@@ -12,6 +12,8 @@ from qa_factory.providers import OpenAIResponsesProvider, ProviderError
 from qa_factory.requirements_analyst import analyze_requirements
 from qa_factory.risk_analyst import assess_risks
 from qa_factory.test_designer import design_tests
+from qa_factory.implementation_author import author_implementation
+from qa_factory.quality_auditor import audit_implementation
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -55,6 +57,19 @@ def build_parser() -> argparse.ArgumentParser:
     designer.add_argument("--repo-root", type=Path, required=True)
     designer.add_argument("--provider", choices=["openai"], default="openai")
     designer.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
+
+    author = commands.add_parser("author-implementation", help="generate a reviewable patch proposal (paid API call with OpenAI)")
+    author.add_argument("run_dir", type=Path)
+    author.add_argument("--repo-root", type=Path, required=True)
+    author.add_argument("--provider", choices=["openai"], default="openai")
+    author.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
+
+    auditor = commands.add_parser("audit-implementation", help="independently audit an applied diff and raw test evidence (paid API call with OpenAI)")
+    auditor.add_argument("run_dir", type=Path)
+    auditor.add_argument("--diff-file", type=Path, required=True)
+    auditor.add_argument("--evidence-file", type=Path, required=True)
+    auditor.add_argument("--provider", choices=["openai"], default="openai")
+    auditor.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
 
     step = commands.add_parser("advance", help="pass the current gate and advance one state")
     step.add_argument("run_dir", type=Path)
