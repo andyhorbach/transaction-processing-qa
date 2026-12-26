@@ -120,8 +120,8 @@ The system must support a deterministic dry-run mode using fixture inputs and re
 
 ## 9. Phased delivery
 
-- **Phase 0 (this PR):** architecture, role contracts, baseline GitHub Actions CI.
-- **Phase 1:** deterministic orchestrator and artifact schemas; no LLM calls.
+- **Phase 0 (merged in PR #1):** architecture, role contracts, baseline GitHub Actions CI.
+- **Phase 1 (implemented in the current branch):** deterministic Python orchestrator, JSON Schema artifact validation, guarded transitions, CLI, and automated tests; no LLM calls.
 - **Phase 2:** provider adapter and Requirements Analyst / Test Designer.
 - **Phase 3:** isolated branch authoring and independent Auditor.
 - **Phase 4:** mutation testing, fault injection, richer reporting, and policy hardening.
