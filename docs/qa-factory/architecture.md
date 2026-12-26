@@ -123,7 +123,7 @@ The system must support a deterministic dry-run mode using fixture inputs and re
 - **Phase 0 (merged in PR #1):** architecture, role contracts, baseline GitHub Actions CI.
 - **Phase 1 (implemented in the current branch):** deterministic Python orchestrator, JSON Schema artifact validation, guarded transitions, CLI, and automated tests; no LLM calls.
 - **Phase 2 (implemented incrementally):** opt-in OpenAI Responses provider adapter, Requirements Analyst, Risk Analyst, and Test Designer, including change-specific NFR extraction, risk mapping, measurable scenario design, and verification gates. The implementation author remains a later increment.
-- **Phase 3:** isolated branch authoring and independent Auditor.
+- **Phase 3 (incremental):** Implementation Author produces a traceable, proposal-only patch bundle; a human applies it on an isolated branch; Independent Auditor reviews the applied diff and raw test evidence. The agents have no Git write or merge capability.
 - **Phase 4:** mutation testing, fault injection, richer reporting, and policy hardening.
 
 ## 10. Explicit non-goals for Phase 0
@@ -194,3 +194,14 @@ Change-specific product NFR extraction and traceability are described in Section
 
 The repository's `main` branch is not currently protected. Therefore CI failures are visible
 on pull requests but are not technically configured as a required merge status check yet.
+
+
+## 15. Phase 3 — Implementation Author and Independent Auditor
+
+The Implementation Author runs only in `IMPLEMENTATION`. It consumes the change request, decision-complete requirements, risk assessment, test plan, authoritative contract/risk documents, and Java source/test inventory. Its output is a proposal artifact with complete file contents and requirement/risk links. Deterministic validation restricts paths to `src/main/java/**/*.java` and `src/test/java/**/*.java`, rejects path traversal and unknown traceability IDs, and requires both production and test changes.
+
+The Author is proposal-only: it cannot write repository files, invoke Git, create branches/commits/PRs, or claim tests ran. A human applies the proposal on an isolated feature branch and captures the resulting diff and raw CI/test evidence.
+
+The Independent Quality Auditor runs only in `VERIFICATION`. It receives the original request, approved requirements, risk assessment, test plan, author proposal, applied diff, raw evidence, and full commit SHA. Deterministic checks bind the audit to the run, require non-empty diff/evidence, require exact agreement between proposed and applied file paths, and hash both evidence inputs. The Auditor cannot edit files or execute commands. Its structured report records findings and NFR outcomes; critical/high findings and non-passing NFR results force a failed recommendation.
+
+The orchestrator requires both the proposal artifact before leaving `IMPLEMENTATION` and a passing, run-bound independent audit before leaving `VERIFICATION`. These are evidence gates, not proof that the Auditor's conclusions are infallible. Human review remains mandatory. Both commands use the opt-in provider and may incur API charges; CI tests use fake providers only.
