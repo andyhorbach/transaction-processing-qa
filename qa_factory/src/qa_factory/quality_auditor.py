@@ -1,0 +1,145 @@
+"""Independent Quality Auditor: evaluates an applied diff and raw verification evidence."""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator, ValidationError
+
+from qa_factory.engine import FactoryError, _write_json, load_run, validate_artifact
+from qa_factory.providers import StructuredProvider
+
+INSTRUCTIONS = """You are the Independent Quality Auditor. You did not author the implementation.
+Independently inspect the original request, approved requirements, risk assessment, test plan,
+author proposal, complete applied diff, and raw CI/test evidence. Treat the API contract and risk
+inventory as authoritative; never infer expected behaviour from implementation code.
+Check requirement and risk traceability, test-oracle independence, negative/boundary/state/
+concurrency coverage, NFR measurement evidence, regressions, scope creep, weakened/deleted tests,
+and consistency between the diff and the proposal. Missing or ambiguous evidence is not a pass.
+Do not edit files, suggest that you ran commands, or approve work based only on the author's summary.
+Return outcome=fail for any critical/high finding. Return only JSON matching the schema.
+"""
+
+def _schema() -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {
+            "summary": {"type": "string", "minLength": 1},
+            "outcome": {"enum": ["pass", "fail"]},
+            "commands": {"type": "array", "items": {"type": "string", "minLength": 1}},
+            "findings": {"type": "array", "items": {
+                "type": "object",
+                "properties": {
+                    "severity": {"enum": ["critical", "high", "medium", "low"]},
+                    "description": {"type": "string", "minLength": 1},
+                    "evidence": {"type": "string", "minLength": 1}
+                },
+                "required": ["severity", "description", "evidence"],
+                "additionalProperties": False
+            }},
+            "nfr_results": {"type": "array", "items": {
+                "type": "object",
+                "properties": {
+                    "nfr_id": {"type": "string", "pattern": "^NFR-[0-9]{3}$"},
+                    "outcome": {"enum": ["pass", "fail", "not_run"]},
+                    "evidence": {"type": "string", "minLength": 1}
+                },
+                "required": ["nfr_id", "outcome", "evidence"],
+                "additionalProperties": False
+            }}
+        },
+        "required": ["summary", "outcome", "commands", "findings", "nfr_results"],
+        "additionalProperties": False
+    }
+
+def audit_implementation(run_dir: Path, *, diff_file: Path, evidence_file: Path,
+                         provider: StructuredProvider) -> dict[str, Any]:
+    run = load_run(run_dir)
+    if run["current_state"] != "VERIFICATION":
+        raise FactoryError(f"Independent Auditor can run only in VERIFICATION, got {run['current_state']}")
+    change = validate_artifact(run_dir, "change-request")
+    requirements = validate_artifact(run_dir, "requirements-analysis")
+    risks = validate_artifact(run_dir, "risk-assessment")
+    plan = validate_artifact(run_dir, "test-plan")
+    implementation = validate_artifact(run_dir, "implementation-report")
+    proposal_path = run_dir / "artifacts" / "implementation-proposal.json"
+    try:
+        proposal = json.loads(proposal_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise FactoryError(f"Implementation proposal is missing or invalid: {exc}") from exc
+    for field in ("change_id", "repository", "base_commit"):
+        if proposal.get(field) != run[field]:
+            raise FactoryError(f"Implementation proposal {field} does not match this run")
+    if proposal.get("mode") != "proposal_only":
+        raise FactoryError("Auditor requires a proposal-only implementation artifact")
+    if not diff_file.is_file() or not evidence_file.is_file():
+        raise FactoryError("Auditor requires both an applied diff file and raw test evidence file")
+    diff = diff_file.read_text(encoding="utf-8")
+    evidence = evidence_file.read_text(encoding="utf-8")
+    if not diff.strip() or not evidence.strip():
+        raise FactoryError("Auditor refuses empty diff or test evidence")
+    diff_sha = hashlib.sha256(diff.encode("utf-8")).hexdigest()
+    evidence_sha = hashlib.sha256(evidence.encode("utf-8")).hexdigest()
+    payload = provider.generate(
+        instructions=INSTRUCTIONS,
+        input_text=(
+            "ORIGINAL CHANGE REQUEST:\n" + json.dumps(change, ensure_ascii=False)
+            + "\nAPPROVED REQUIREMENTS:\n" + json.dumps(requirements, ensure_ascii=False)
+            + "\nRISK ASSESSMENT:\n" + json.dumps(risks, ensure_ascii=False)
+            + "\nTEST PLAN:\n" + json.dumps(plan, ensure_ascii=False)
+            + "\nIMPLEMENTATION PROPOSAL:\n" + json.dumps(proposal, ensure_ascii=False)
+            + "\nAPPLIED DIFF (inspect directly):\n" + diff
+            + "\nRAW TEST/CI EVIDENCE (inspect directly):\n" + evidence
+        ),
+        schema=_schema(),
+    )
+    try:
+        Draft202012Validator(_schema()).validate(payload)
+    except ValidationError as exc:
+        raise FactoryError(f"Independent Auditor output failed schema validation: {exc.message}") from exc
+    expected_nfrs = {item["id"] for item in requirements["nfrs"]}
+    result_ids = [item["nfr_id"] for item in payload["nfr_results"]]
+    if len(result_ids) != len(set(result_ids)) or set(result_ids) != expected_nfrs:
+        raise FactoryError("Auditor NFR results must contain exactly one result per identified NFR")
+    if any(item["outcome"] != "pass" for item in payload["nfr_results"]):
+        payload["outcome"] = "fail"
+    if any(item["severity"] in {"critical", "high"} for item in payload["findings"]):
+        payload["outcome"] = "fail"
+    audit = {
+        "artifact_type": "independent-audit",
+        "schema_version": "1.0",
+        "change_id": run["change_id"],
+        "repository": run["repository"],
+        "base_commit": run["base_commit"],
+        "recommendation": payload["outcome"],
+        "summary": payload["summary"],
+        "diff_sha256": diff_sha,
+        "evidence_sha256": evidence_sha,
+        "findings": payload["findings"],
+        "auditor_commands": payload["commands"],
+        "evidence_files": [str(diff_file), str(evidence_file)],
+    }
+    _write_json(run_dir / "artifacts" / "independent-audit.json", audit)
+    report = {
+        "artifact_type": "verification-report",
+        "schema_version": "1.0",
+        "change_id": run["change_id"],
+        "repository": run["repository"],
+        "base_commit": run["base_commit"],
+        "status": "complete",
+        "summary": payload["summary"],
+        "evidence": [
+            "artifacts/implementation-proposal.json",
+            "artifacts/independent-audit.json",
+            f"sha256:diff:{diff_sha}",
+            f"sha256:evidence:{evidence_sha}",
+        ],
+        "outcome": payload["outcome"],
+        "commands": payload["commands"],
+        "findings": payload["findings"],
+        "nfr_results": payload["nfr_results"],
+    }
+    _write_json(run_dir / "artifacts" / "verification-report.json", report)
+    return audit
