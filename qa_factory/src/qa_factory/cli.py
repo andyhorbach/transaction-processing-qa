@@ -8,10 +8,12 @@ import sys
 from pathlib import Path
 
 from qa_factory.engine import FactoryError, advance, block_run, create_run, load_run, validate_artifact
+from qa_factory.providers import OpenAIResponsesProvider, ProviderError
+from qa_factory.requirements_analyst import analyze_requirements
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="qa-factory", description="Deterministic QA Factory workflow runner")
+    parser = argparse.ArgumentParser(prog="qa-factory", description="QA Factory workflow runner")
     commands = parser.add_subparsers(dest="command", required=True)
 
     init = commands.add_parser("init", help="create a new QA Factory run")
@@ -27,14 +29,18 @@ def build_parser() -> argparse.ArgumentParser:
     validate = commands.add_parser("validate", help="validate an artifact against its JSON Schema")
     validate.add_argument("run_dir", type=Path)
     validate.add_argument("artifact_type", choices=[
-        "change-request",
-        "requirements-analysis",
-        "risk-assessment",
-        "test-plan",
-        "implementation-report",
-        "verification-report",
-        "human-decision",
+        "change-request", "requirements-analysis", "risk-assessment", "test-plan",
+        "implementation-report", "verification-report", "human-decision",
     ])
+
+    analyst = commands.add_parser(
+        "analyze-requirements",
+        help="run the Requirements Analyst (makes a paid API call when OpenAI is selected)",
+    )
+    analyst.add_argument("run_dir", type=Path)
+    analyst.add_argument("--repo-root", type=Path, required=True, help="local repository checkout")
+    analyst.add_argument("--provider", choices=["openai"], default="openai")
+    analyst.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL or gpt-6.3-astra")
 
     step = commands.add_parser("advance", help="pass the current gate and advance one state")
     step.add_argument("run_dir", type=Path)
@@ -52,16 +58,16 @@ def main() -> int:
     try:
         if args.command == "init":
             result = create_run(
-                args.run_dir,
-                repository=args.repository,
-                base_commit=args.base_commit,
-                change_id=args.change_id,
-                request_text=args.request,
+                args.run_dir, repository=args.repository, base_commit=args.base_commit,
+                change_id=args.change_id, request_text=args.request,
             )
         elif args.command == "status":
             result = load_run(args.run_dir)
         elif args.command == "validate":
             result = validate_artifact(args.run_dir, args.artifact_type)
+        elif args.command == "analyze-requirements":
+            provider = OpenAIResponsesProvider(model=args.model)
+            result = analyze_requirements(args.run_dir, repo_root=args.repo_root, provider=provider)
         elif args.command == "advance":
             result = advance(args.run_dir)
         elif args.command == "block":
@@ -69,7 +75,7 @@ def main() -> int:
         else:  # pragma: no cover - argparse enforces known commands
             parser.error("unknown command")
             return 2
-    except (FactoryError, OSError) as exc:
+    except (FactoryError, ProviderError, OSError, ValueError) as exc:
         print(f"qa-factory: error: {exc}", file=sys.stderr)
         return 2
 
