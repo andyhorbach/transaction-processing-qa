@@ -166,3 +166,27 @@ suite blocks live provider HTTP requests by default; provider-specific tests use
 This baseline applies to QA Factory infrastructure, not to the product-level NFRs of each
 proposed transaction-processing change. Product-level NFR extraction and traceability are
 implemented separately in the change-specific NFR workflow documented above.
+
+
+## Implementation Author and Independent Quality Auditor (Phase 3)
+
+After the run reaches `IMPLEMENTATION`, the Implementation Author creates a structured patch proposal:
+
+```bash
+qa-factory author-implementation .qa-factory/runs/CHANGE-001 --repo-root .
+```
+
+This command explicitly invokes the OpenAI provider and may incur API charges. It reads the approved requirements, risk assessment, test plan, API contract, risk inventory, and Java source/test files. It writes `artifacts/implementation-proposal.json` and `artifacts/implementation-report.json`. **It does not modify repository files, create branches, commit, or run tests.** The proposal is restricted to Java production and test source paths, requires requirement/risk traceability, and must include both production and automated test files. Review and apply the proposal manually on an isolated feature branch.
+
+After applying the proposal and running the relevant tests/CI, save the complete applied diff and raw test/CI output to files. Advance the run to `VERIFICATION`, then invoke the independent Auditor:
+
+```bash
+qa-factory audit-implementation .qa-factory/runs/CHANGE-001 \
+  --diff-file /path/to/applied.diff \
+  --evidence-file /path/to/raw-test-evidence.txt \
+  --commit-sha <full-40-character-commit-sha>
+```
+
+This also invokes the opt-in provider and may incur API charges. The Auditor receives the original request, requirements, risk assessment, test plan, author proposal, complete diff, and raw evidence. The diff paths must exactly match the proposal. The Auditor writes `artifacts/independent-audit.json` and the standard `verification-report.json`. Critical/high findings, failed NFR results, missing audit evidence, or a non-pass recommendation block the workflow. The human still reviews the PR and explicitly approves or rejects the run.
+
+CI uses fake providers only. These commands are not run by CI and no API key is required for automated tests.
