@@ -81,6 +81,8 @@ def audit_implementation(run_dir: Path, *, diff_file: Path, evidence_file: Path,
     evidence = evidence_file.read_text(encoding="utf-8")
     if not diff.strip() or not evidence.strip():
         raise FactoryError("Auditor refuses empty diff or test evidence")
+    if commit_sha not in evidence:
+        raise FactoryError("Raw test evidence must explicitly identify the audited commit SHA")
     if not re.fullmatch(r"[0-9a-f]{40}", commit_sha):
         raise FactoryError("Audited commit must be a full 40-character Git SHA")
     proposed_paths = {item["path"] for item in proposal.get("files", [])}
@@ -108,6 +110,9 @@ def audit_implementation(run_dir: Path, *, diff_file: Path, evidence_file: Path,
         raise FactoryError(f"Independent Auditor output failed schema validation: {exc.message}") from exc
     if not payload["commands"]:
         raise FactoryError("Auditor must cite at least one command from the supplied raw test evidence")
+    uncited_commands = [command for command in payload["commands"] if command not in evidence]
+    if uncited_commands:
+        raise FactoryError("Auditor cited commands that do not appear in the supplied raw test evidence")
     expected_nfrs = {item["id"] for item in requirements["nfrs"]}
     result_ids = [item["nfr_id"] for item in payload["nfr_results"]]
     if len(result_ids) != len(set(result_ids)) or set(result_ids) != expected_nfrs:
