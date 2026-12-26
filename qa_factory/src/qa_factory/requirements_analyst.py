@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -108,6 +109,19 @@ def analyze_requirements(
         input_text=input_text,
         schema=_response_schema(),
     )
+    request_text = change_request["request_text"]
+    touches_replay_semantics = bool(
+        re.search(r"\b(replay|retry|retries)\b", request_text, flags=re.IGNORECASE)
+        or (
+            re.search(r"\bidempotenc(?:y|ies)\b", request_text, flags=re.IGNORECASE)
+            and re.search(r"\bresponse\b", request_text, flags=re.IGNORECASE)
+        )
+    )
+    if touches_replay_semantics and not any("D-8" in item for item in payload.get("ambiguities", [])):
+        payload.setdefault("ambiguities", []).append(
+            "D-8 is unresolved: replay may return the original PENDING response snapshot or the transaction current state; a human contract decision is required."
+        )
+        payload["decision_required"] = True
     try:
         Draft202012Validator(_response_schema()).validate(payload)
     except ValidationError as exc:
