@@ -106,7 +106,7 @@ Implemented and verified:
 
 Remaining work and deliberate gaps:
 
-- [ ] CI quality gate (GitHub Actions) — intentionally after the test pyramid, so it gates a real test architecture rather than decorating it
+- [x] CI quality gate (GitHub Actions) — Java 25 / Maven API suite and Python QA Factory checks
 - [ ] R-20 (partial update on mid-operation failure) needs fault injection inside the DB transaction; out of scope for a black-box suite and documented as a gap, not an oversight
 - [ ] Performance/load testing — not started
 
