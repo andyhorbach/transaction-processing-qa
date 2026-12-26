@@ -127,6 +127,26 @@ def test_analyst_extracts_quantified_nfr_with_metric_and_target(tmp_path: Path) 
     assert "nfrs" in fake.calls[0][2]["properties"]
 
 
+def test_analyst_rejects_numeric_nfr_target_not_present_in_sources(tmp_path: Path) -> None:
+    repo_root = tmp_path / "repo"
+    write_sources(repo_root)
+    run_dir = make_analysis_run(
+        tmp_path, repo_root,
+        "Keep transaction API p95 latency below 250 ms at 100 requests per second.",
+    )
+    unsupported = performance_nfr()
+    unsupported["target"] = "below 50 ms"
+    unsupported["acceptance_criteria"] = [
+        "At a sustained 100 requests per second, p95 response time remains below 50 ms."
+    ]
+
+    with pytest.raises(FactoryError, match="numeric values not present"):
+        analyze_requirements(
+            run_dir, repo_root=repo_root,
+            provider=FakeProvider(payload(nfr_status="identified", nfrs=[unsupported])),
+        )
+
+
 def test_analyst_blocks_unclear_nfr_target_for_human_decision(tmp_path: Path) -> None:
     repo_root = tmp_path / "repo"
     write_sources(repo_root)

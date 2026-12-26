@@ -67,6 +67,8 @@ NFR_SIGNAL_PATTERN = re.compile(
     flags=re.IGNORECASE,
 )
 
+NFR_NUMERIC_TOKEN_PATTERN = re.compile(r"\d+(?:\.\d+)?%?")
+
 
 def _load_context(repo_root: Path) -> tuple[str, str]:
     contract_path = repo_root / "docs" / "api-contract.md"
@@ -160,6 +162,7 @@ def _validate_nfr_assessment(
     payload: dict[str, Any],
     *,
     request_text: str,
+    authoritative_text: str,
     known_risk_ids: set[str],
 ) -> None:
     assessment = payload["nfr_assessment"]
@@ -191,6 +194,23 @@ def _validate_nfr_assessment(
         if nfr_id in seen_ids:
             raise FactoryError(f"Requirements Analyst returned duplicate NFR ID: {nfr_id}")
         seen_ids.add(nfr_id)
+
+        source_numbers = set(NFR_NUMERIC_TOKEN_PATTERN.findall(authoritative_text))
+        for field_name in ("metric", "target"):
+            invented_numbers = set(NFR_NUMERIC_TOKEN_PATTERN.findall(nfr[field_name])) - source_numbers
+            if invented_numbers:
+                raise FactoryError(
+                    f"NFR {nfr_id} {field_name} introduces numeric values not present in the request "
+                    "or authoritative sources: " + ", ".join(sorted(invented_numbers))
+                )
+        for criterion in nfr["acceptance_criteria"]:
+            invented_numbers = set(NFR_NUMERIC_TOKEN_PATTERN.findall(criterion)) - source_numbers
+            if invented_numbers:
+                raise FactoryError(
+                    f"NFR {nfr_id} acceptance criteria introduce numeric values not present in the "
+                    "request or authoritative sources: " + ", ".join(sorted(invented_numbers))
+                )
+
         unknown_risks = set(nfr["risk_ids"]) - known_risk_ids
         if unknown_risks:
             raise FactoryError(
@@ -250,6 +270,7 @@ def analyze_requirements(
     _validate_nfr_assessment(
         payload,
         request_text=request_text,
+        authoritative_text="\n".join((request_text, contract, risks)),
         known_risk_ids=known_risk_ids,
     )
 
