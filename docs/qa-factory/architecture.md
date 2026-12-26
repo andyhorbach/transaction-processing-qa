@@ -122,7 +122,7 @@ The system must support a deterministic dry-run mode using fixture inputs and re
 
 - **Phase 0 (merged in PR #1):** architecture, role contracts, baseline GitHub Actions CI.
 - **Phase 1 (implemented in the current branch):** deterministic Python orchestrator, JSON Schema artifact validation, guarded transitions, CLI, and automated tests; no LLM calls.
-- **Phase 2 (in progress):** opt-in OpenAI Responses provider adapter and Requirements Analyst. The first deliverable is requirements analysis only; Test Designer remains a later increment.
+- **Phase 2 (in progress):** opt-in OpenAI Responses provider adapter, Requirements Analyst, Risk Analyst, and Test Designer. All three agents produce artifacts only; the implementation author remains a later increment.
 - **Phase 3:** isolated branch authoring and independent Auditor.
 - **Phase 4:** mutation testing, fault injection, richer reporting, and policy hardening.
 
@@ -151,3 +151,17 @@ or merges.
 D-8 is explicitly escalated whenever relevant to the request. R-21 remains
 accepted under D-11. D-13/R-20 remains deferred. No agent may resolve those
 decisions by inference.
+
+## 12. Risk Analyst and Test Designer boundaries
+
+The Risk Analyst consumes the requirements artifact and the authoritative risk inventory.
+It may select only existing R-IDs, must include requirement-linked risks, and cannot
+reclassify R-21 (accepted under D-11) or R-20 (deferred under D-13) when they are relevant.
+
+The Test Designer consumes requirements, risk assessment, and the API contract. It must
+cover every requirement and every risk classified as automated. Deterministic validation
+rejects unknown requirement/risk references, duplicate scenario IDs, and missing coverage.
+Expected results must be observable and contract-derived, never inferred from implementation.
+
+Both agents use the same explicit opt-in provider adapter. Their tests use fake providers
+and never call external APIs. They cannot write application code or perform GitHub actions.
