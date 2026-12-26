@@ -1,0 +1,81 @@
+"""Command-line interface for the QA Factory."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from qa_factory.engine import FactoryError, advance, block_run, create_run, load_run, validate_artifact
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="qa-factory", description="Deterministic QA Factory workflow runner")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    init = commands.add_parser("init", help="create a new QA Factory run")
+    init.add_argument("--run-dir", type=Path, required=True)
+    init.add_argument("--repository", required=True, help="owner/repository")
+    init.add_argument("--base-commit", required=True)
+    init.add_argument("--change-id", required=True)
+    init.add_argument("--request", required=True, help="short change request")
+
+    status = commands.add_parser("status", help="show current run state")
+    status.add_argument("run_dir", type=Path)
+
+    validate = commands.add_parser("validate", help="validate an artifact against its JSON Schema")
+    validate.add_argument("run_dir", type=Path)
+    validate.add_argument("artifact_type", choices=[
+        "change-request",
+        "requirements-analysis",
+        "risk-assessment",
+        "test-plan",
+        "implementation-report",
+        "verification-report",
+        "human-decision",
+    ])
+
+    step = commands.add_parser("advance", help="pass the current gate and advance one state")
+    step.add_argument("run_dir", type=Path)
+
+    block = commands.add_parser("block", help="block a run with a recorded reason")
+    block.add_argument("run_dir", type=Path)
+    block.add_argument("--reason", required=True)
+
+    return parser
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    try:
+        if args.command == "init":
+            result = create_run(
+                args.run_dir,
+                repository=args.repository,
+                base_commit=args.base_commit,
+                change_id=args.change_id,
+                request_text=args.request,
+            )
+        elif args.command == "status":
+            result = load_run(args.run_dir)
+        elif args.command == "validate":
+            result = validate_artifact(args.run_dir, args.artifact_type)
+        elif args.command == "advance":
+            result = advance(args.run_dir)
+        elif args.command == "block":
+            result = block_run(args.run_dir, args.reason)
+        else:  # pragma: no cover - argparse enforces known commands
+            parser.error("unknown command")
+            return 2
+    except (FactoryError, OSError) as exc:
+        print(f"qa-factory: error: {exc}", file=sys.stderr)
+        return 2
+
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

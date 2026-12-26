@@ -106,7 +106,13 @@ Implemented and verified:
 
 Remaining work and deliberate gaps:
 
-- [ ] CI quality gate (GitHub Actions) — intentionally after the test pyramid, so it gates a real test architecture rather than decorating it
+- [x] CI quality gate (GitHub Actions) — Java 25 / Maven API suite and Python QA Factory checks
+
+## AI-driven QA Factory
+
+The repository includes a deterministic Phase 1 orchestrator under [`qa_factory/`](qa_factory/README.md). It manages a guarded workflow from intake through independent verification and human review, validates structured artifacts against JSON Schema, and records each state transition.
+
+The orchestrator is intentionally model-free: it does not call an LLM, generate application code, access GitHub, or merge pull requests. See [the architecture](docs/qa-factory/architecture.md) and [Phase 1 usage guide](qa_factory/README.md).
 - [ ] R-20 (partial update on mid-operation failure) needs fault injection inside the DB transaction; out of scope for a black-box suite and documented as a gap, not an oversight
 - [ ] Performance/load testing — not started
 
