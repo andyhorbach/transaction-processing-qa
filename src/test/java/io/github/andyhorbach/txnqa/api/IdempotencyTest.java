@@ -32,21 +32,57 @@ import static org.hamcrest.Matchers.equalTo;
 class IdempotencyTest extends ApiTestBase {
 
     @Test
-    @DisplayName("R-07: bound key + same payload replays the original 201 and creates nothing")
-    void boundKeySamePayloadReplays() {
+    @DisplayName("D-8 / R-07: POST replay returns the original PENDING snapshot while GET returns current COMPLETED state")
+    void boundKeySamePayloadReplaysOriginalSnapshot() {
         String account = createAccount(ALICE, "AUD");
         String key = newKey();
         String body = txBody("DEPOSIT", "10.00", "AUD");
 
         Response first = postTransaction(ALICE, account, key, body);
-        first.then().statusCode(201);
+        first.then().statusCode(201).body("status", equalTo("PENDING"));
         assertThat(first.getHeader("Idempotency-Replay")).as("fresh creation is not a replay").isNull();
         String id = first.path("id");
+        String originalBody = first.asString();
 
-        Response second = postTransaction(ALICE, account, key, body);
-        second.then().statusCode(201).body("id", equalTo(id));
-        assertThat(second.getHeader("Idempotency-Replay")).isEqualTo("true");
+        transition(ALICE, id, "PROCESSING").then().statusCode(200);
+        transition(ALICE, id, "COMPLETED").then().statusCode(200);
+
+        Response replay = postTransaction(ALICE, account, key, body);
+        replay.then().statusCode(201).body("id", equalTo(id)).body("status", equalTo("PENDING"));
+        assertThat(replay.getHeader("Idempotency-Replay")).isEqualTo("true");
+        assertThat(replay.asString()).as("D-8: POST replay preserves the original response body").isEqualTo(originalBody);
+
+        auth(ALICE).get("/transactions/{transactionId}", id)
+                .then().statusCode(200).body("status", equalTo("COMPLETED"));
+        assertThat(apiBalance(ALICE, account)).isEqualTo("10.00");
         assertThat(transactionCount(account)).as("replay must not create a second transaction").isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("D-8 compatibility: legacy idempotency rows without snapshots retain current-state replay")
+    void legacyBoundKeyWithoutSnapshotUsesCurrentState() {
+        String account = createAccount(ALICE, "AUD");
+        String key = newKey();
+        String body = txBody("DEPOSIT", "10.00", "AUD");
+
+        String id = postTransaction(ALICE, account, key, body)
+                .then().statusCode(201).extract().path("id");
+        transition(ALICE, id, "PROCESSING").then().statusCode(200);
+        transition(ALICE, id, "COMPLETED").then().statusCode(200);
+
+        jdbc.sql("""
+                        UPDATE idempotency_record
+                        SET response_snapshot = NULL
+                        WHERE user_id = :userId AND idempotency_key = :key
+                        """)
+                .param("userId", ALICE_ID)
+                .param("key", key)
+                .update();
+
+        Response replay = postTransaction(ALICE, account, key, body);
+        replay.then().statusCode(201).body("id", equalTo(id)).body("status", equalTo("COMPLETED"));
+        assertThat(replay.getHeader("Idempotency-Replay")).isEqualTo("true");
+        assertThat(transactionCount(account)).isEqualTo(1);
     }
 
     @Test

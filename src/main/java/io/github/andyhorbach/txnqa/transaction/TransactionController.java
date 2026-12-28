@@ -42,7 +42,7 @@ public class TransactionController {
         if (result.replayed()) {
             response.header("Idempotency-Replay", "true");
         }
-        return response.body(TransactionResponse.from(result.transaction()));
+        return response.body(result.response());
     }
 
     @GetMapping("/accounts/{accountId}/transactions")
