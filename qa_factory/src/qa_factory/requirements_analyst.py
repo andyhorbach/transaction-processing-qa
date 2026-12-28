@@ -259,17 +259,16 @@ def analyze_requirements(
         )
     )
     d8_row = next(
-        (line for line in contract.splitlines() if re.search(r"^\\s*\\|\\s*D-8\\s*\\|", line, re.IGNORECASE)),
+        (line for line in contract.splitlines() if line.strip().startswith("| D-8 |")),
         "",
     )
-    d8_heading = re.search(r"(?im)^###\\s*D-8\\b([^\\n]*)", contract)
-    d8_resolved_as_snapshot = bool(
-        re.search(r"\\bsnapshot replay\\b", d8_row, re.IGNORECASE)
-        or (
-            d8_heading
-            and "resolved" in d8_heading.group(1).lower()
-            and "snapshot" in d8_heading.group(1).lower()
-        )
+    d8_heading = next(
+        (line for line in contract.splitlines() if line.strip().startswith("### D-8")),
+        "",
+    )
+    d8_resolved_as_snapshot = (
+        "snapshot replay" in d8_row.lower()
+        or ("resolved" in d8_heading.lower() and "snapshot" in d8_heading.lower())
     )
     if (
         touches_replay_semantics
