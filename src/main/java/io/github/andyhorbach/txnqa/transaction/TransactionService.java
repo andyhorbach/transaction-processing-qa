@@ -17,7 +17,7 @@ import java.util.UUID;
 @Service
 public class TransactionService {
 
-    public record CreateResult(Transaction transaction, boolean replayed) {
+    public record CreateResult(TransactionResponse response, boolean replayed) {
     }
 
     private final AccountService accountService;
@@ -54,8 +54,12 @@ public class TransactionService {
             case IN_FLIGHT -> throw new ApiException(ErrorCode.DUPLICATE_REQUEST_IN_PROGRESS,
                     "A request with this idempotency key is currently being processed");
             case REPLAY -> {
+                // Legacy records pre-date response snapshots; their original body cannot be recovered.
+                if (begin.responseSnapshot() != null) {
+                    return new CreateResult(begin.responseSnapshot(), true);
+                }
                 Transaction stored = transactionRepository.findById(begin.transactionId()).orElseThrow();
-                return new CreateResult(stored, true);
+                return new CreateResult(TransactionResponse.from(stored), true);
             }
             case NEW -> {
                 // fall through to creation below
@@ -64,8 +68,9 @@ public class TransactionService {
 
         try {
             Transaction created = transactionOperations.createPending(account, type, amount, currency, originalId);
-            idempotencyService.complete(user.id(), idempotencyKey, created.id());
-            return new CreateResult(created, false);
+            TransactionResponse responseSnapshot = TransactionResponse.from(created);
+            idempotencyService.complete(user.id(), idempotencyKey, created.id(), responseSnapshot);
+            return new CreateResult(responseSnapshot, false);
         } catch (RuntimeException e) {
             idempotencyService.release(user.id(), idempotencyKey);
             throw e;
