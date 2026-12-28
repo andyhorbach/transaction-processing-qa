@@ -97,7 +97,7 @@ The three journeys in `EndToEndJourneyTest` are complementary coverage over the 
 Implemented and verified:
 
 - [x] Risk analysis (`docs/risk-analysis.md`)
-- [x] API contract (`docs/api-contract.md`) — resolves decisions D-1…D-7 and D-9…D-12; D-8 remains open and D-13 is deferred.
+- [x] API contract (`docs/api-contract.md`) — resolves decisions D-1…D-12, including D-8 snapshot replay; D-13 is deferred.
 - [x] Minimal application under test (Java 25, Spring Boot, PostgreSQL)
 - [x] API tests (functional + negative), risk-traceable (RestAssured + JUnit 5)
 - [x] Database validation (independent ledger oracle, R-18/R-19)
