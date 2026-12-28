@@ -83,7 +83,7 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
-The tests cover required artifacts, schema and run-context validation, ambiguity blocking, verification gating, human approval/rejection, terminal states, and the QA Factory NFR baseline.
+The tests cover required artifacts, schema and run-context validation, ambiguity blocking, verification gating, human approval/rejection, terminal states, the QA Factory NFR baseline, and a retrospective end-to-end D-8 change-request run using deterministic fixtures.
 
 ## Deliberate limitations
 
@@ -114,10 +114,11 @@ qa-factory analyze-requirements .qa-factory/runs/CHANGE-001 \
 ```
 
 The agent output is validated against a strict response schema and then the
-existing run-bound artifact schema. The orchestrator still blocks the ANALYSIS
-gate when ambiguities or human decisions remain. D-8 must stay open until a
-human resolves the replay-response contract. R-21 remains accepted under D-11;
-D-13/R-20 remains deferred.
+existing run-bound artifact schema. The orchestrator blocks the ANALYSIS
+gate when ambiguities or human decisions remain. D-8 is resolved in the current API
+contract as snapshot replay; the analyst follows the supplied contract and only raises
+D-8 when that specific contract still leaves the decision unresolved. R-21 remains
+accepted under D-11; D-13/R-20 remains deferred.
 
 Model refusals, incomplete responses, transport failures, and invalid JSON are
 reported as errors; they are not converted into successful artifacts.
@@ -176,7 +177,7 @@ After the run reaches `IMPLEMENTATION`, the Implementation Author creates a stru
 qa-factory author-implementation .qa-factory/runs/CHANGE-001 --repo-root .
 ```
 
-This command explicitly invokes the OpenAI provider and may incur API charges. It reads the approved requirements, risk assessment, test plan, API contract, risk inventory, and Java source/test files. Do not use it with production secrets, customer data, or confidential code; the Author refuses a subset of common hard-coded secret patterns but that is not a complete secret scanner. It writes `artifacts/implementation-proposal.json` and `artifacts/implementation-report.json`. **It does not modify repository files, create branches, commit, or run tests.** The proposal is restricted to Java production and test source paths, requires requirement/risk traceability, and must include both production and automated test files. Review and apply the proposal manually on an isolated feature branch.
+This command explicitly invokes the OpenAI provider and may incur API charges. It reads the approved requirements, risk assessment, test plan, API contract, risk inventory, Java source/test files, and existing Flyway migrations. Do not use it with production secrets, customer data, or confidential code; the Author refuses a subset of common hard-coded secret patterns but that is not a complete secret scanner. It writes `artifacts/implementation-proposal.json` and `artifacts/implementation-report.json`. **It does not modify repository files, create branches, commit, or run tests.** The proposal is restricted to Java production/test files and versioned Flyway SQL migrations under src/main/resources/db/migration, requires requirement/risk traceability, and must include both production and automated test files. Review and apply the proposal manually on an isolated feature branch.
 
 After applying the proposal and running the relevant tests/CI, save the complete applied diff and raw test/CI output to files. Advance the run to `VERIFICATION`, then invoke the independent Auditor:
 
@@ -187,9 +188,25 @@ qa-factory audit-implementation .qa-factory/runs/CHANGE-001 \
   --commit-sha <full-40-character-commit-sha>
 ```
 
-This also invokes the opt-in provider and may incur API charges. The Auditor verifies that the local checkout HEAD equals the supplied commit SHA, checks that each applied Java file exactly matches the proposal, and receives the authoritative API contract and risk inventory alongside the original request, requirements, risk assessment, test plan, complete diff, and raw evidence. The evidence file must include the audited full commit SHA and the exact test commands whose results it contains. The diff paths must exactly match the proposal. The Auditor writes `artifacts/independent-audit.json` and the standard `verification-report.json`. Critical/high findings, failed NFR results, missing audit evidence, or a non-pass recommendation block the workflow. The human still reviews the PR and explicitly approves or rejects the run.
+This also invokes the opt-in provider and may incur API charges. The Auditor verifies that the local checkout HEAD equals the supplied commit SHA, checks that each applied Java or allowed Flyway migration file exactly matches the proposal, and receives the authoritative API contract and risk inventory alongside the original request, requirements, risk assessment, test plan, complete diff, and raw evidence. The evidence file must include the audited full commit SHA and the exact test commands whose results it contains. The diff paths must exactly match the proposal. The Auditor writes `artifacts/independent-audit.json` and the standard `verification-report.json`. Critical/high findings, failed NFR results, missing audit evidence, or a non-pass recommendation block the workflow. The human still reviews the PR and explicitly approves or rejects the run.
 
 CI uses fake providers only. These commands are not run by CI and no API key is required for automated tests.
+
+## Retrospective D-8 workflow test
+
+The standard CI test suite includes a retrospective end-to-end run against the real D-8
+snapshot-replay change request. It starts from the historical commit where D-8 was already
+resolved in the API contract but the implementation had not yet been applied, then drives
+Requirements Analyst → Risk Analyst → Test Designer → Implementation Author → Independent
+Auditor with a deterministic fixture provider. The test reconstructs the product Java files,
+the V3 Flyway migration, and the API regression test from the merged PR #8 source.
+
+This test uses no model or network/API calls. Its provider outputs and Auditor PASS are
+scripted fixtures, so it proves orchestration, traceability, path/content integrity, and
+workflow gates—not model reasoning. The raw evidence links the reconstruction to the
+successful CI run on the original merged implementation. The workflow retains full Git
+history for the historical base checkout and uploads the run artifacts as
+`qa-factory-d8-retrospective`.
 
 ## Deterministic end-to-end demo
 
