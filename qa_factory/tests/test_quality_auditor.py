@@ -28,6 +28,19 @@ def test_auditor_rejects_applied_content_that_differs_from_proposal(tmp_path):
         _validate_applied_files(proposal, tmp_path)
 
 
+def test_auditor_accepts_an_applied_flyway_migration(tmp_path):
+    migration = tmp_path / "src/main/resources/db/migration/V3__add_response_snapshot.sql"
+    migration.parent.mkdir(parents=True)
+    migration.write_text("ALTER TABLE idempotency_record ADD COLUMN response_snapshot JSONB;\\n", encoding="utf-8")
+    proposal = {
+        "files": [{
+            "path": "src/main/resources/db/migration/V3__add_response_snapshot.sql",
+            "content": "ALTER TABLE idempotency_record ADD COLUMN response_snapshot JSONB;\\n",
+        }]
+    }
+    _validate_applied_files(proposal, tmp_path)
+
+
 def test_auditor_requires_checkout_at_the_claimed_commit(tmp_path, monkeypatch):
     docs = tmp_path / "docs"
     docs.mkdir()
