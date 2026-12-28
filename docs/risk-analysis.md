@@ -170,7 +170,7 @@ These choices affect how the risks above manifest and how the tests will assert.
 | D-5 | Response to idempotency-key reuse with a different payload | R-08 |
 | D-6 | Behaviour of the losing concurrent duplicate request (replay original response vs conflict error) | R-09 |
 
-Further decisions were identified during contract design and later reviews; they are stated and resolved in the API contract rather than repeated here: D-7 (refund eligibility), D-8 (replay content — open), D-9 (where the refund cap is enforced — R-14, R-23), D-10 (amount wire format and bounds — R-11, R-12, R-22), D-11 (who drives the lifecycle — R-21), D-12 (idempotency fingerprint scope — R-08), and D-13 (in-flight key expiry and creation/binding atomicity — deferred with R-20).
+Further decisions were identified during contract design and later reviews; they are stated and resolved in the API contract rather than repeated here: D-7 (refund eligibility), D-8 (snapshot replay — resolved in API contract §2 and §5), D-9 (where the refund cap is enforced — R-14, R-23), D-10 (amount wire format and bounds — R-11, R-12, R-22), D-11 (who drives the lifecycle — R-21), D-12 (idempotency fingerprint scope — R-08), and D-13 (in-flight key expiry and creation/binding atomicity — deferred with R-20).
 
 ## 5. How this document is used
 
