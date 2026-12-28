@@ -144,16 +144,16 @@ def main() -> int:
             provider = _create_provider(args)
             result = analyze_requirements(args.run_dir, repo_root=args.repo_root, provider=provider)
         elif args.command == "assess-risks":
-            provider = OpenAIResponsesProvider(model=args.model)
+            provider = _create_provider(args)
             result = assess_risks(args.run_dir, repo_root=args.repo_root, provider=provider)
         elif args.command == "design-tests":
-            provider = OpenAIResponsesProvider(model=args.model)
+            provider = _create_provider(args)
             result = design_tests(args.run_dir, repo_root=args.repo_root, provider=provider)
         elif args.command == "author-implementation":
-            provider = OpenAIResponsesProvider(model=args.model)
+            provider = _create_provider(args)
             result = author_implementation(args.run_dir, repo_root=args.repo_root, provider=provider)
         elif args.command == "audit-implementation":
-            provider = OpenAIResponsesProvider(model=args.model)
+            provider = _create_provider(args)
             result = audit_implementation(
                 args.run_dir, repo_root=args.repo_root, diff_file=args.diff_file, evidence_file=args.evidence_file,
                 commit_sha=args.commit_sha, provider=provider
