@@ -48,9 +48,12 @@ Non-functional requirements (NFRs):
 
 General rules:
 - Explicitly flag conflicts, missing information, or ambiguity that affects observable behaviour.
-- D-8 (idempotency replay content: original PENDING snapshot vs current transaction state) is OPEN.
-  If the request touches retries/replay/idempotency responses, flag D-8 and require a human decision.
-  Do not choose either interpretation.
+- D-8 is a contract decision, not a permanently open question. Read the supplied
+  docs/api-contract.md and follow its current status. When it explicitly resolves D-8 as snapshot
+  replay, use that rule: POST replay returns the original creation response snapshot, while GET
+  returns current resource state. Do not reopen a resolved decision. If the supplied contract
+  explicitly leaves D-8 unresolved or omits a resolution and the request touches replay semantics,
+  flag it and require a human decision.
 - R-21 is an explicitly accepted, not mitigated synthetic-system risk under D-11. Do not relabel it
   as a defect or silently change its policy.
 - D-13 / R-20 fault-injection work is deferred. Do not claim it is implemented or covered.
@@ -255,9 +258,25 @@ def analyze_requirements(
             and re.search(r"\bresponse\b", request_text, flags=re.IGNORECASE)
         )
     )
-    if touches_replay_semantics and not any("D-8" in item for item in payload.get("ambiguities", [])):
+    d8_row = next(
+        (line for line in contract.splitlines() if line.strip().startswith("| D-8 |")),
+        "",
+    )
+    d8_heading = next(
+        (line for line in contract.splitlines() if line.strip().startswith("### D-8")),
+        "",
+    )
+    d8_resolved_as_snapshot = (
+        "snapshot replay" in d8_row.lower()
+        or ("resolved" in d8_heading.lower() and "snapshot" in d8_heading.lower())
+    )
+    if (
+        touches_replay_semantics
+        and not d8_resolved_as_snapshot
+        and not any("D-8" in item for item in payload.get("ambiguities", []))
+    ):
         payload.setdefault("ambiguities", []).append(
-            "D-8 is unresolved: replay may return the original PENDING response snapshot or the transaction current state; a human contract decision is required."
+            "D-8 is unresolved in the authoritative API contract: a human decision is required before replay semantics can be tested."
         )
         payload["decision_required"] = True
 

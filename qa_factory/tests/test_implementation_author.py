@@ -62,6 +62,24 @@ def test_proposal_rejects_paths_outside_java_source_and_tests(tmp_path, path):
         )
 
 
+def test_proposal_accepts_a_scoped_flyway_migration_with_java_production_and_test_files(tmp_path):
+    production = tmp_path / "src/main/java/Existing.java"
+    test = tmp_path / "src/test/java/ExampleTest.java"
+    production.parent.mkdir(parents=True)
+    test.parent.mkdir(parents=True)
+    production.write_text("class Example {}", encoding="utf-8")
+    payload = _proposal([
+        "src/main/java/Existing.java",
+        "src/test/java/ExampleTest.java",
+        "src/main/resources/db/migration/V3__add_response_snapshot.sql",
+    ])
+    _validate_proposal(
+        payload, tmp_path,
+        {"requirements": [{"id": "REQ-1"}]},
+        {"risks": [{"risk_id": "R-1"}]},
+    )
+
+
 def test_proposal_rejects_unknown_requirement_or_risk(tmp_path):
     payload = _proposal(["src/main/java/Example.java", "src/test/java/ExampleTest.java"])
     payload["files"][0]["requirement_ids"] = ["REQ-404"]

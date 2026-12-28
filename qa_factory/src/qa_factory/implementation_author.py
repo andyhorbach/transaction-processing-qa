@@ -13,12 +13,15 @@ from qa_factory.providers import StructuredProvider
 
 INSTRUCTIONS = """You are the Implementation Author for a financial transaction-processing QA project.
 Implement only the approved requirements and test scenarios. The API contract and risk inventory
-are authoritative; do not infer expected behaviour from implementation code. Preserve accepted
-risk R-21 / D-11 and deferred R-20 / D-13. Do not resolve D-8 or any open decision.
+are authoritative; do not infer expected behaviour from implementation code. Follow resolved D-8
+exactly as documented; do not reopen resolved decisions. Preserve accepted risk R-21 / D-11 and
+deferred R-20 / D-13. Do not resolve any decision that remains open.
 Return complete file contents as a patch proposal; do not claim files were written or tests executed.
 Include production code and corresponding automated tests. Every file must be traceable to real
 requirement and risk IDs. Do not change build files, CI, contracts, risk inventories, secrets,
-configuration, generated files, or unrelated code. Return only JSON matching the schema.
+configuration, generated files, or unrelated code. For a required database schema change, a new
+Flyway migration is allowed only under src/main/resources/db/migration/V<version>__<description>.sql.
+Return only JSON matching the schema.
 """
 
 def _schema() -> dict[str, Any]:
@@ -45,7 +48,10 @@ def _schema() -> dict[str, Any]:
         "additionalProperties": False
     }
 
-_ALLOWED = re.compile(r"^src/(main|test)/java/[A-Za-z0-9_./-]+\.java$")
+_ALLOWED = re.compile(
+    r"^(?:src/(?:main|test)/java/[A-Za-z0-9_./-]+\.java|"
+    r"src/main/resources/db/migration/V[0-9]+__[A-Za-z0-9_]+\.sql)$"
+)
 _SECRET_PATTERN = re.compile(
     r"""(?i)(?:api[_-]?key|client[_-]?secret|password|access[_-]?token)\s*[:=]\s*['"][^'"]{8,}['"]|-----BEGIN [A-Z ]*PRIVATE KEY-----"""
 )
@@ -99,16 +105,21 @@ def author_implementation(run_dir: Path, *, repo_root: Path,
     if not contract_path.is_file() or not risk_path.is_file():
         raise FactoryError("Implementation requires docs/api-contract.md and docs/risk-analysis.md")
     source_files: list[dict[str, str]] = []
-    for base in (repo_root / "src" / "main" / "java", repo_root / "src" / "test" / "java"):
+    source_locations = (
+        (repo_root / "src" / "main" / "java", "*.java"),
+        (repo_root / "src" / "test" / "java", "*.java"),
+        (repo_root / "src" / "main" / "resources" / "db" / "migration", "*.sql"),
+    )
+    for base, pattern in source_locations:
         if base.exists():
-            for path in sorted(base.rglob("*.java")):
+            for path in sorted(base.rglob(pattern)):
                 relative = path.relative_to(repo_root).as_posix()
                 source = path.read_text(encoding="utf-8")
                 if _SECRET_PATTERN.search(source):
                     raise FactoryError(f"Potential hard-coded secret detected; refusing to send {relative} to the provider")
                 source_files.append({"path": relative, "content": source})
     if sum(len(item["content"]) for item in source_files) > 180_000:
-        raise FactoryError("Java source context exceeds the 180,000-character safety limit")
+        raise FactoryError("Java and migration source context exceeds the 180,000-character safety limit")
     payload = provider.generate(
         instructions=INSTRUCTIONS,
         input_text=(
@@ -118,7 +129,7 @@ def author_implementation(run_dir: Path, *, repo_root: Path,
             + "\nTEST PLAN:\n" + json.dumps(plan, ensure_ascii=False)
             + "\nAPI CONTRACT:\n" + contract_path.read_text(encoding="utf-8")
             + "\nRISK INVENTORY:\n" + risk_path.read_text(encoding="utf-8")
-            + "\nJAVA SOURCE INVENTORY:\n" + json.dumps(source_files, ensure_ascii=False)
+            + "\nJAVA AND FLYWAY SOURCE INVENTORY:\n" + json.dumps(source_files, ensure_ascii=False)
         ),
         schema=_schema(),
     )

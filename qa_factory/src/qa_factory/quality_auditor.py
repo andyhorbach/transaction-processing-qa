@@ -15,10 +15,10 @@ from qa_factory.providers import StructuredProvider
 
 INSTRUCTIONS = """You are the Independent Quality Auditor. You did not author the implementation.
 Independently inspect the original request, approved requirements, risk assessment, test plan,
-author proposal, complete applied diff, and raw CI/test evidence. Treat the API contract and risk
+author proposal, complete applied diff, and raw CI/test evidence, including any narrowly scoped Flyway migration. Treat the API contract and risk
 inventory as authoritative; never infer expected behaviour from implementation code.
 Check requirement and risk traceability, test-oracle independence, negative/boundary/state/
-concurrency coverage, NFR measurement evidence, regressions, scope creep, weakened/deleted tests,
+concurrency coverage, NFR measurement evidence, migration safety, regressions, scope creep, weakened/deleted tests,
 and consistency between the diff and the proposal. Missing or ambiguous evidence is not a pass.
 Do not edit files, suggest that you ran commands, or approve work based only on the author's summary.
 Return outcome=fail for any critical/high finding. Return only JSON matching the schema.
@@ -76,7 +76,10 @@ def _validate_checkout(repo_root: Path, commit_sha: str) -> tuple[str, str]:
 
 def _validate_applied_files(proposal: dict[str, Any], repo_root: Path) -> None:
     root = repo_root.resolve()
-    allowed = re.compile(r"^src/(main|test)/java/[A-Za-z0-9_./-]+\.java$")
+    allowed = re.compile(
+        r"^(?:src/(?:main|test)/java/[A-Za-z0-9_./-]+\.java|"
+        r"src/main/resources/db/migration/V[0-9]+__[A-Za-z0-9_]+\.sql)$"
+    )
     for item in proposal.get("files", []):
         relative = item.get("path", "")
         candidate = Path(relative)
