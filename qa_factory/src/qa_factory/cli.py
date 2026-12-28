@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import shlex
 from pathlib import Path
 
 from qa_factory.engine import FactoryError, advance, block_run, create_run, load_run, validate_artifact
@@ -14,11 +15,16 @@ from qa_factory.risk_analyst import assess_risks
 from qa_factory.test_designer import design_tests
 from qa_factory.implementation_author import author_implementation
 from qa_factory.quality_auditor import audit_implementation
+from qa_factory.demo import run_demo
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="qa-factory", description="QA Factory workflow runner")
     commands = parser.add_subparsers(dest="command", required=True)
+
+    demo = commands.add_parser("demo", help="run a full deterministic workflow with fake providers; no API calls")
+    demo.add_argument("--run-dir", type=Path, default=Path(".qa-factory/runs/DEMO-001"))
+    demo.add_argument("--repo-root", type=Path, default=Path.cwd(), help="project checkout containing docs/api-contract.md and docs/risk-analysis.md")
 
     init = commands.add_parser("init", help="create a new QA Factory run")
     init.add_argument("--run-dir", type=Path, required=True)
@@ -87,7 +93,9 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
     try:
-        if args.command == "init":
+        if args.command == "demo":
+            result = run_demo(args.run_dir, repo_root=args.repo_root, invocation=shlex.join(sys.argv))
+        elif args.command == "init":
             result = create_run(
                 args.run_dir, repository=args.repository, base_commit=args.base_commit,
                 change_id=args.change_id, request_text=args.request,

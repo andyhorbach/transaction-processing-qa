@@ -190,3 +190,30 @@ qa-factory audit-implementation .qa-factory/runs/CHANGE-001 \
 This also invokes the opt-in provider and may incur API charges. The Auditor verifies that the local checkout HEAD equals the supplied commit SHA, checks that each applied Java file exactly matches the proposal, and receives the authoritative API contract and risk inventory alongside the original request, requirements, risk assessment, test plan, complete diff, and raw evidence. The evidence file must include the audited full commit SHA and the exact test commands whose results it contains. The diff paths must exactly match the proposal. The Auditor writes `artifacts/independent-audit.json` and the standard `verification-report.json`. Critical/high findings, failed NFR results, missing audit evidence, or a non-pass recommendation block the workflow. The human still reviews the PR and explicitly approves or rejects the run.
 
 CI uses fake providers only. These commands are not run by CI and no API key is required for automated tests.
+
+## Deterministic end-to-end demo
+
+Run the complete QA Factory lifecycle without an API key, model calls, or network access:
+
+```bash
+qa-factory demo --run-dir .qa-factory/runs/DEMO-001 --repo-root .
+```
+
+The command uses a deterministic DemoProvider for all five roles: Requirements Analyst,
+Risk Analyst, Test Designer, Implementation Author, and Independent Quality Auditor. It
+runs two isolated synthetic repositories:
+
+1. A passing audit that traverses INTAKE → ANALYSIS → RISK_REVIEW → TEST_DESIGN →
+   IMPLEMENTATION → VERIFICATION → HUMAN_REVIEW → COMPLETE.
+2. A scripted critical finding that causes the verification gate to refuse progression
+   and records the run as BLOCKED.
+
+The output directory contains both run manifests and artifacts, the isolated synthetic
+Git workspaces, the applied diff, synthetic evidence, and demo-summary.json. Use a new,
+empty output directory for each run; the command refuses to overwrite a non-empty one.
+
+Important limits: this is an orchestration and artifact-binding demonstration, not a
+real model evaluation or product test run. The critical finding is scripted. Java files
+are applied only in the synthetic workspace and are not compiled or executed. The
+COMPLETE path uses a clearly marked DEMO-only approval fixture, not a real human approval.
+The summary records zero OpenAI API calls and zero network requests.
