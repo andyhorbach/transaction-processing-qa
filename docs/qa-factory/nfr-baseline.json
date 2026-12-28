@@ -35,6 +35,24 @@
       "gate": "Python QA Factory CI test suite"
     },
     {
+      "id": "NFR-COST-02",
+      "attribute": "Cost control / auditability",
+      "priority": "P1",
+      "requirement": "Each live provider request must be preflighted against a per-run budget, bounded by a configured maximum output-token count, and accounted for in a local cost ledger.",
+      "acceptance_criteria": [
+        "The provider counts input tokens using the Responses input-token-count endpoint before generation.",
+        "A request whose estimated maximum cost exceeds the remaining run budget is blocked before the generation endpoint is called.",
+        "Every generation request includes max_output_tokens and reserves the full output allowance before sending.",
+        "Completed responses replace the reservation with a cost calculated from returned input/output token usage; requests with unknown outcomes retain their reservation.",
+        "The ledger records request metadata and usage without persisting prompts, model output, or API credentials."
+      ],
+      "verification": {
+        "type": "automated",
+        "test_ref": "qa_factory/tests/test_cost_control.py::test_budget_overrun_blocks_generation_before_reserving_or_sending"
+      },
+      "gate": "Python QA Factory CI test suite"
+    },
+    {
       "id": "NFR-REL-01",
       "attribute": "Reliability",
       "priority": "P1",

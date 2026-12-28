@@ -108,6 +108,24 @@ made by init, status, validate, advance, or the test suite.
 ```bash
 export OPENAI_API_KEY="..."
 # Optional: export OPENAI_MODEL="..."
+# Supply the current standard token prices for the selected model and service tier.
+# Values below are examples only; copy the current prices from the official pricing page.
+export QA_FACTORY_BUDGET_USD="0.10"
+export QA_FACTORY_INPUT_USD_PER_1M_TOKENS="<uncached-input-price>"
+export QA_FACTORY_OUTPUT_USD_PER_1M_TOKENS="<output-price>"
+export QA_FACTORY_MAX_OUTPUT_TOKENS="2048"
+
+# First count the exact input tokens and inspect the maximum estimated cost.
+# This calls /v1/responses/input_tokens but does not generate a model response.
+qa-factory analyze-requirements .qa-factory/runs/CHANGE-001 \
+  --repo-root . \
+  --provider openai \
+  --estimate-only
+
+# After reviewing the estimate, run the agent without --estimate-only.
+qa-factory analyze-requirements .qa-factory/runs/CHANGE-001 \
+  --repo-root . \
+  --provider openai
 qa-factory analyze-requirements .qa-factory/runs/CHANGE-001 \
   --repo-root . \
   --provider openai
@@ -122,6 +140,43 @@ accepted under D-11; D-13/R-20 remains deferred.
 
 Model refusals, incomplete responses, transport failures, and invalid JSON are
 reported as errors; they are not converted into successful artifacts.
+
+
+## Cost guard and request accounting
+
+Every OpenAI-backed stage requires a per-run budget and explicit input/output prices.
+Configure these with \`QA_FACTORY_BUDGET_USD\`, \`QA_FACTORY_INPUT_USD_PER_1M_TOKENS\`,
+\`QA_FACTORY_OUTPUT_USD_PER_1M_TOKENS\`, or pass the corresponding CLI options:
+\`--budget-usd\`, \`--input-usd-per-1m-tokens\`, and \`--output-usd-per-1m-tokens\`.
+The rates must match the chosen model, context-length band, and service tier. They are
+intentionally not hard-coded; consult the current [OpenAI API pricing page](https://openai.com/api/pricing/).
+
+Before every generation, the provider calls the Responses input-token-count endpoint with
+the same model, instructions, input, and JSON schema. The estimate prices all input at the
+configured uncached rate and reserves the full \`--max-output-tokens\` allowance (default
+2048). This is a conservative estimate based on the configured rates, not an invoice or a
+substitute for the Platform usage dashboard. The response's actual input/output token usage
+replaces the reservation in the ledger after a completed response. Reasoning tokens are
+included in output token usage.
+
+Use \`--estimate-only\` to print the preflight estimate without sending a generation request,
+reserving budget, or creating the stage artifact. The input-token-count endpoint is still
+called, so this mode requires \`OPENAI_API_KEY\` and network access. Remove \`--estimate-only\`
+only after reviewing \`within_budget\` and the estimated maximum cost.
+
+Each run stores a \`cost-ledger.json\` in its run directory. It records model IDs, token counts,
+configured rates, estimated reservations, response IDs, request status, and actual calculated
+costs; it never stores prompts, model output, or API keys. All paid stages in that run share
+the same cumulative budget. Keep stages sequential for a run. If a request times out or fails
+after reservation, the full reservation remains counted because the provider may already
+have accepted and billed it; review the provider usage dashboard before manually reconciling
+such an entry. A ledger rejects attempts to silently change the run budget.
+
+A completed response's calculated cost uses the configured uncached input rate even when
+some input tokens were cached, which is conservative. Incorrect prices, a different service
+tier, regional/FedRAMP surcharges, or later pricing changes can make the ledger estimate
+differ from the invoice. The cost guard blocks a request when its configured maximum estimate
+would exceed the remaining run budget. It does not set an account-level OpenAI spending limit.
 
 ## Risk Analyst and Test Designer
 

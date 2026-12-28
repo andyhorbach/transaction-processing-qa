@@ -65,13 +65,6 @@ def test_nfr_baseline_has_unique_ids_and_existing_test_references() -> None:
     assert ids
     assert len(ids) == len(set(ids))
 
-    test_source = (ROOT / "qa_factory" / "tests" / "test_nfr.py").read_text(encoding="utf-8")
-    defined_tests = {
-        node.name
-        for node in ast.walk(ast.parse(test_source))
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-
     for item in nfrs:
         assert item["priority"] in {"P1", "P2", "P3"}
         assert item["requirement"].strip()
@@ -79,8 +72,15 @@ def test_nfr_baseline_has_unique_ids_and_existing_test_references() -> None:
         assert item["gate"] == "Python QA Factory CI test suite"
         verification = item["verification"]
         assert verification["type"] == "automated"
-        path, test_name = verification["test_ref"].split("::", maxsplit=1)
-        assert (ROOT / path).is_file()
+        test_path, test_name = verification["test_ref"].split("::", maxsplit=1)
+        source_path = ROOT / test_path
+        assert source_path.is_file()
+        test_source = source_path.read_text(encoding="utf-8")
+        defined_tests = {
+            node.name
+            for node in ast.walk(ast.parse(test_source))
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
         assert test_name in defined_tests
 
 
@@ -101,7 +101,7 @@ def test_provider_redacts_api_key_from_http_error(monkeypatch: pytest.MonkeyPatc
         raise upstream_error
 
     monkeypatch.setattr("qa_factory.providers.urlopen", raise_http_error)
-    provider = OpenAIResponsesProvider(api_key=secret, model="test-model")
+    provider = OpenAIResponsesProvider(api_key=secret, model="test-model", budget_usd=1, input_usd_per_1m_tokens=1, output_usd_per_1m_tokens=1)
 
     with pytest.raises(ProviderError) as error:
         provider.generate(instructions="test", input_text="test", schema={"type": "object"})
@@ -114,7 +114,7 @@ def test_provider_redacts_api_key_from_http_error(monkeypatch: pytest.MonkeyPatc
 
 
 def test_provider_network_is_blocked_by_default() -> None:
-    provider = OpenAIResponsesProvider(api_key="sk-test-only", model="test-model")
+    provider = OpenAIResponsesProvider(api_key="sk-test-only", model="test-model", budget_usd=1, input_usd_per_1m_tokens=1, output_usd_per_1m_tokens=1)
 
     with pytest.raises(AssertionError, match="Live provider network requests are blocked"):
         provider.generate(instructions="test", input_text="test", schema={"type": "object"})
