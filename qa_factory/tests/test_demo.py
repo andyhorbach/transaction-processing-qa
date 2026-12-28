@@ -91,3 +91,31 @@ def test_demo_refuses_to_overwrite_non_empty_output_directory(tmp_path):
         run_demo(output_root, repo_root=source_root)
 
     assert (output_root / "keep.txt").read_text(encoding="utf-8") == "do not overwrite"
+
+
+
+def test_cli_demo_subcommand_runs_full_fake_workflow(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from qa_factory.cli import main
+
+    source_root = _source_checkout(tmp_path / "source")
+    output_root = tmp_path / "cli-runs" / "DEMO-CLI"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "qa-factory",
+            "demo",
+            "--run-dir",
+            str(output_root),
+            "--repo-root",
+            str(source_root),
+        ],
+    )
+
+    assert main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["provider"] == "DemoProvider"
+    assert result["scenarios"][0]["final_state"] == "COMPLETE"
+    assert result["scenarios"][1]["final_state"] == "BLOCKED"
