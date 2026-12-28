@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import shlex
 from pathlib import Path
 
 from qa_factory.engine import FactoryError, advance, block_run, create_run, load_run, validate_artifact
@@ -12,11 +13,18 @@ from qa_factory.providers import OpenAIResponsesProvider, ProviderError
 from qa_factory.requirements_analyst import analyze_requirements
 from qa_factory.risk_analyst import assess_risks
 from qa_factory.test_designer import design_tests
+from qa_factory.implementation_author import author_implementation
+from qa_factory.quality_auditor import audit_implementation
+from qa_factory.demo import run_demo
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="qa-factory", description="QA Factory workflow runner")
     commands = parser.add_subparsers(dest="command", required=True)
+
+    demo = commands.add_parser("demo", help="run a full deterministic workflow with fake providers; no API calls")
+    demo.add_argument("--run-dir", type=Path, default=Path(".qa-factory/runs/DEMO-001"))
+    demo.add_argument("--repo-root", type=Path, default=Path.cwd(), help="project checkout containing docs/api-contract.md and docs/risk-analysis.md")
 
     init = commands.add_parser("init", help="create a new QA Factory run")
     init.add_argument("--run-dir", type=Path, required=True)
@@ -56,6 +64,21 @@ def build_parser() -> argparse.ArgumentParser:
     designer.add_argument("--provider", choices=["openai"], default="openai")
     designer.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
 
+    author = commands.add_parser("author-implementation", help="generate a reviewable patch proposal (paid API call with OpenAI)")
+    author.add_argument("run_dir", type=Path)
+    author.add_argument("--repo-root", type=Path, required=True)
+    author.add_argument("--provider", choices=["openai"], default="openai")
+    author.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
+
+    auditor = commands.add_parser("audit-implementation", help="independently audit an applied diff and raw test evidence (paid API call with OpenAI)")
+    auditor.add_argument("run_dir", type=Path)
+    auditor.add_argument("--repo-root", type=Path, required=True, help="applied Git checkout at the audited commit")
+    auditor.add_argument("--diff-file", type=Path, required=True)
+    auditor.add_argument("--evidence-file", type=Path, required=True)
+    auditor.add_argument("--commit-sha", required=True, help="full SHA of the commit represented by the diff")
+    auditor.add_argument("--provider", choices=["openai"], default="openai")
+    auditor.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
+
     step = commands.add_parser("advance", help="pass the current gate and advance one state")
     step.add_argument("run_dir", type=Path)
 
@@ -70,7 +93,9 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
     try:
-        if args.command == "init":
+        if args.command == "demo":
+            result = run_demo(args.run_dir, repo_root=args.repo_root, invocation=shlex.join(sys.argv))
+        elif args.command == "init":
             result = create_run(
                 args.run_dir, repository=args.repository, base_commit=args.base_commit,
                 change_id=args.change_id, request_text=args.request,
@@ -88,6 +113,15 @@ def main() -> int:
         elif args.command == "design-tests":
             provider = OpenAIResponsesProvider(model=args.model)
             result = design_tests(args.run_dir, repo_root=args.repo_root, provider=provider)
+        elif args.command == "author-implementation":
+            provider = OpenAIResponsesProvider(model=args.model)
+            result = author_implementation(args.run_dir, repo_root=args.repo_root, provider=provider)
+        elif args.command == "audit-implementation":
+            provider = OpenAIResponsesProvider(model=args.model)
+            result = audit_implementation(
+                args.run_dir, repo_root=args.repo_root, diff_file=args.diff_file, evidence_file=args.evidence_file,
+                commit_sha=args.commit_sha, provider=provider
+            )
         elif args.command == "advance":
             result = advance(args.run_dir)
         elif args.command == "block":
