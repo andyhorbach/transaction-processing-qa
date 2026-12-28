@@ -34,7 +34,7 @@ User
                        status, original_transaction_id, created_at)
 
 IdempotencyRecord (user_id, idempotency_key, request_hash,
-                   in_flight, transaction_id, created_at)
+                   in_flight, transaction_id, response_snapshot, created_at)
 ```
 
 `original_transaction_id` is set only for `REFUND` transactions. Idempotency keys are not stored on the transaction itself: they live in the separate `idempotency_record` table, scoped per user, which links each successfully used key to the transaction it created.
@@ -55,7 +55,7 @@ The system is intentionally small. The interesting part is not the implementatio
 
 ## Test suite
 
-**73 executed tests/cases, all passing** (39 test methods; 4 of them parameterized, expanding to 38 cases). All currently implemented risk-mapped scenarios pass. A portfolio review found three defects outside the suite's earlier assertions: JSON-number amounts were accepted, over-size amounts returned `500`, and concurrent refunds could block each other. They were resolved against contract decisions D-9 and D-10, and the tests that now cover them were confirmed to fail before the fix. Passing tests are a statement about these scenarios, not a proof of absence of defects.
+**74 Java API tests, all passing** in the verified main-branch CI run. All currently implemented risk-mapped scenarios pass. A portfolio review found three defects outside the suite's earlier assertions: JSON-number amounts were accepted, over-size amounts returned `500`, and concurrent refunds could block each other. They were resolved against contract decisions D-9 and D-10, and the tests that now cover them were confirmed to fail before the fix. Passing tests are a statement about these scenarios, not a proof of absence of defects.
 
 Each test's display name identifies what it covers: a risk ID (e.g. `R-04`), a contract decision (e.g. `D-6`), or a contract section (e.g. `Contract 3.4`); the end-to-end journeys name the risks they complement. The full risk inventory lives in [`docs/risk-analysis.md`](docs/risk-analysis.md), and the decisions and sections in [`docs/api-contract.md`](docs/api-contract.md).
 
@@ -63,7 +63,7 @@ Each test's display name identifies what it covers: a risk ID (e.g. `R-04`), a c
 |---|---|---|
 | `MoneyIntegrityTest` | R-01…R-05 | Overdraft guards at creation and (authoritatively) at completion; exactly-once balance effects; true-parallel double-spend attempt |
 | `StateTransitionMatrixTest` | R-06 | All 16 lifecycle (from → to) pairs as one parameterized test; rejected transitions provably change nothing |
-| `IdempotencyTest` | R-07…R-09 | The complete key-state × payload decision table, incl. 5 parallel requests with one key |
+| `IdempotencyTest` | R-07…R-09 | The complete key-state × payload decision table, D-8 original PENDING snapshot replay vs current GET state, legacy-row fallback, and 5 parallel requests with one key |
 | `ValidationTest` | R-10…R-12, R-22 | Currency rules, monetary precision boundaries (incl. the `0.10 + 0.20` float trap), DB column scale, the amount contract (D-10: string-only type, inclusive bounds, over-size input rejected before the database) |
 | `RefundTest` | R-13…R-15, R-23 | Refund caps with pending refunds counted, the cap enforced at creation under 5 concurrent full refunds (D-9), eligibility rules (D-7) |
 | `AuthorizationTest` | R-16, R-17 | Cross-tenant reads *and* writes rejected; foreign resources byte-for-byte indistinguishable from absent ones (D-1) |
@@ -110,9 +110,7 @@ Remaining work and deliberate gaps:
 
 ## AI-driven QA Factory
 
-The repository includes a deterministic Phase 1 orchestrator under [`qa_factory/`](qa_factory/README.md). It manages a guarded workflow from intake through independent verification and human review, validates structured artifacts against JSON Schema, and records each state transition.
-
-The orchestrator is intentionally model-free: it does not call an LLM, generate application code, access GitHub, or merge pull requests. See [the architecture](docs/qa-factory/architecture.md) and [Phase 1 usage guide](qa_factory/README.md).
+The repository includes a deterministic QA Factory under [`qa_factory/`](qa_factory/README.md). Its state machine validates structured artifacts and guards each transition; opt-in agents can use a structured provider, while CI tests use deterministic fakes and make no API calls. The Implementation Author produces proposals only, and the orchestrator does not access GitHub or merge pull requests. CI also runs a retrospective end-to-end D-8 change-request workflow against an isolated historical worktree. See [the architecture](docs/qa-factory/architecture.md) and [usage guide](qa_factory/README.md).
 - [ ] R-20 (partial update on mid-operation failure) needs fault injection inside the DB transaction; out of scope for a black-box suite and documented as a gap, not an oversight
 - [ ] Performance/load testing — not started
 
