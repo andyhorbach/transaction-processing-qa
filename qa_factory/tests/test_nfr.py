@@ -101,7 +101,7 @@ def test_provider_redacts_api_key_from_http_error(monkeypatch: pytest.MonkeyPatc
         raise upstream_error
 
     monkeypatch.setattr("qa_factory.providers.urlopen", raise_http_error)
-    provider = OpenAIResponsesProvider(api_key=secret, model="test-model")
+    provider = OpenAIResponsesProvider(api_key=secret, model="test-model", budget_usd=1, input_usd_per_1m_tokens=1, output_usd_per_1m_tokens=1)
 
     with pytest.raises(ProviderError) as error:
         provider.generate(instructions="test", input_text="test", schema={"type": "object"})
@@ -114,7 +114,7 @@ def test_provider_redacts_api_key_from_http_error(monkeypatch: pytest.MonkeyPatc
 
 
 def test_provider_network_is_blocked_by_default() -> None:
-    provider = OpenAIResponsesProvider(api_key="sk-test-only", model="test-model")
+    provider = OpenAIResponsesProvider(api_key="sk-test-only", model="test-model", budget_usd=1, input_usd_per_1m_tokens=1, output_usd_per_1m_tokens=1)
 
     with pytest.raises(AssertionError, match="Live provider network requests are blocked"):
         provider.generate(instructions="test", input_text="test", schema={"type": "object"})

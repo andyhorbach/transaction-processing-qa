@@ -6,16 +6,47 @@ import argparse
 import json
 import sys
 import shlex
+import os
 from pathlib import Path
 
 from qa_factory.engine import FactoryError, advance, block_run, create_run, load_run, validate_artifact
-from qa_factory.providers import OpenAIResponsesProvider, ProviderError
+from qa_factory.cost_control import CostBudgetExceeded
+from qa_factory.providers import EstimateOnlyError, OpenAIResponsesProvider, ProviderError
 from qa_factory.requirements_analyst import analyze_requirements
 from qa_factory.risk_analyst import assess_risks
 from qa_factory.test_designer import design_tests
 from qa_factory.implementation_author import author_implementation
 from qa_factory.quality_auditor import audit_implementation
 from qa_factory.demo import run_demo
+
+
+def _add_cost_options(command: argparse.ArgumentParser) -> None:
+    """Require explicit prices and a per-run budget for every live model call."""
+    command.add_argument("--budget-usd", type=float, default=os.getenv("QA_FACTORY_BUDGET_USD"),
+                         help="maximum cumulative USD budget for this run (or QA_FACTORY_BUDGET_USD)")
+    command.add_argument("--input-usd-per-1m-tokens", type=float,
+                         default=os.getenv("QA_FACTORY_INPUT_USD_PER_1M_TOKENS"),
+                         help="uncached input price per 1M tokens for the selected model/tier")
+    command.add_argument("--output-usd-per-1m-tokens", type=float,
+                         default=os.getenv("QA_FACTORY_OUTPUT_USD_PER_1M_TOKENS"),
+                         help="output price per 1M tokens for the selected model/tier")
+    command.add_argument("--max-output-tokens", type=int,
+                         default=int(os.getenv("QA_FACTORY_MAX_OUTPUT_TOKENS", "2048")),
+                         help="hard cap for generated output tokens (default: 2048)")
+    command.add_argument("--estimate-only", action="store_true",
+                         help="count input tokens and print an estimate; do not generate or write an artifact")
+
+
+def _create_provider(args: argparse.Namespace) -> OpenAIResponsesProvider:
+    return OpenAIResponsesProvider(
+        model=args.model,
+        budget_usd=args.budget_usd,
+        input_usd_per_1m_tokens=args.input_usd_per_1m_tokens,
+        output_usd_per_1m_tokens=args.output_usd_per_1m_tokens,
+        max_output_tokens=args.max_output_tokens,
+        ledger_path=args.run_dir / "cost-ledger.json",
+        estimate_only=args.estimate_only,
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -51,24 +82,28 @@ def build_parser() -> argparse.ArgumentParser:
     analyst.add_argument("--repo-root", type=Path, required=True, help="local repository checkout")
     analyst.add_argument("--provider", choices=["openai"], default="openai")
     analyst.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL or gpt-6.3-astra")
+    _add_cost_options(analyst)
 
     risk = commands.add_parser("assess-risks", help="run the Risk Analyst (makes a paid API call)")
     risk.add_argument("run_dir", type=Path)
     risk.add_argument("--repo-root", type=Path, required=True)
     risk.add_argument("--provider", choices=["openai"], default="openai")
     risk.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
+    _add_cost_options(risk)
 
     designer = commands.add_parser("design-tests", help="run the Test Designer (makes a paid API call)")
     designer.add_argument("run_dir", type=Path)
     designer.add_argument("--repo-root", type=Path, required=True)
     designer.add_argument("--provider", choices=["openai"], default="openai")
     designer.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
+    _add_cost_options(designer)
 
     author = commands.add_parser("author-implementation", help="generate a reviewable patch proposal (paid API call with OpenAI)")
     author.add_argument("run_dir", type=Path)
     author.add_argument("--repo-root", type=Path, required=True)
     author.add_argument("--provider", choices=["openai"], default="openai")
     author.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
+    _add_cost_options(author)
 
     auditor = commands.add_parser("audit-implementation", help="independently audit an applied diff and raw test evidence (paid API call with OpenAI)")
     auditor.add_argument("run_dir", type=Path)
@@ -78,6 +113,7 @@ def build_parser() -> argparse.ArgumentParser:
     auditor.add_argument("--commit-sha", required=True, help="full SHA of the commit represented by the diff")
     auditor.add_argument("--provider", choices=["openai"], default="openai")
     auditor.add_argument("--model", help="OpenAI model; defaults to OPENAI_MODEL")
+    _add_cost_options(auditor)
 
     step = commands.add_parser("advance", help="pass the current gate and advance one state")
     step.add_argument("run_dir", type=Path)
@@ -105,7 +141,7 @@ def main() -> int:
         elif args.command == "validate":
             result = validate_artifact(args.run_dir, args.artifact_type)
         elif args.command == "analyze-requirements":
-            provider = OpenAIResponsesProvider(model=args.model)
+            provider = _create_provider(args)
             result = analyze_requirements(args.run_dir, repo_root=args.repo_root, provider=provider)
         elif args.command == "assess-risks":
             provider = OpenAIResponsesProvider(model=args.model)
@@ -129,7 +165,10 @@ def main() -> int:
         else:  # pragma: no cover - argparse enforces known commands
             parser.error("unknown command")
             return 2
-    except (FactoryError, ProviderError, OSError, ValueError) as exc:
+    except EstimateOnlyError as exc:
+        print(json.dumps(exc.estimate, indent=2, ensure_ascii=False))
+        return 0
+    except (FactoryError, ProviderError, CostBudgetExceeded, OSError, ValueError) as exc:
         print(f"qa-factory: error: {exc}", file=sys.stderr)
         return 2
 

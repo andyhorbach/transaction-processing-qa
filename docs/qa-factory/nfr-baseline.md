@@ -14,6 +14,7 @@ The machine-readable source of truth is [`nfr-baseline.json`](./nfr-baseline.jso
 |---|---|---:|---|---|
 | NFR-SEC-01 | Security | P1 | Provider credentials are redacted from errors and are not persisted in artifacts. | Automated pytest |
 | NFR-COST-01 | Cost control | P1 | CI and automated tests cannot make live model-provider requests. | Default-deny transport fixture + pytest |
+| NFR-COST-02 | Cost control / auditability | P1 | Live requests are token-counted, budget-checked, output-capped, and recorded in a per-run ledger. | Mocked provider tests |
 | NFR-REL-01 | Reliability | P1 | Rejected gates leave the run manifest and history unchanged. | Automated pytest |
 | NFR-REL-02 | Data integrity | P1 | Successful artifact writes publish complete JSON and leave no temporary file. | Automated pytest |
 | NFR-AUD-01 | Auditability | P1 | Advances and explicit blocks are recorded with their context and evidence/reason. | Automated pytest |
@@ -36,6 +37,16 @@ The test suite blocks the provider's HTTP transport by default. Individual provi
 - The provider sends the credential in the HTTPS Authorization header, not in the structured request body.
 - Tests use fake providers or mocked HTTP responses. The default pytest fixture blocks the provider transport.
 - Live provider use remains an explicit CLI action and may incur charges. This baseline does not authorize or trigger live calls.
+
+
+- Before generation, the provider uses the Responses input-token-count endpoint and prices
+  the full configured output-token allowance at caller-supplied rates.
+- A per-run budget blocks generation when the maximum estimate exceeds remaining funds.
+  Generation reserves the maximum estimate before the request is sent.
+- Successful responses replace the reservation with a calculation based on returned input
+  and output token usage. Unknown transport outcomes keep the reservation in place.
+- The ledger excludes prompts, model output, and credentials. It is an estimate based on
+  configured model/service-tier prices, not an invoice or an account-level spending cap.
 
 ## 5. Determinism and reliability boundaries
 
