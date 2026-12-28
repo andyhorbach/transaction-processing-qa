@@ -16,9 +16,10 @@ import java.util.UUID;
  * transaction (REQUIRES_NEW) so concurrent duplicates observe it immediately,
  * before the business transaction commits (D-6, R-09).
  *
- * The stored record references the created transaction id instead of a
- * serialized response body: replays re-read the row and serialize normally,
- * so there is exactly one source of truth for what the response looks like.
+ * On successful creation, the original HTTP response fields are stored as an
+ * immutable JSONB snapshot. Replays use that snapshot even after the underlying
+ * transaction advances; legacy rows without a snapshot retain current-state
+ * replay because their original response cannot be reconstructed (D-8).
  */
 @Service
 public class IdempotencyService {
