@@ -25,7 +25,7 @@ public class IdempotencyService {
 
     public enum Outcome {NEW, REPLAY, IN_FLIGHT, PAYLOAD_MISMATCH}
 
-    public record BeginResult(Outcome outcome, UUID transactionId) {
+    public record BeginResult(Outcome outcome, UUID transactionId, TransactionResponse responseSnapshot) {
     }
 
     private final JdbcClient jdbc;
@@ -46,10 +46,18 @@ public class IdempotencyService {
                 .param("hash", requestHash)
                 .update();
         if (inserted == 1) {
-            return new BeginResult(Outcome.NEW, null);
+            return new BeginResult(Outcome.NEW, null, null);
         }
         return jdbc.sql("""
-                        SELECT request_hash, in_flight, transaction_id
+                        SELECT request_hash, in_flight, transaction_id,
+                               response_snapshot ->> 'id' AS snapshot_id,
+                               response_snapshot ->> 'accountId' AS snapshot_account_id,
+                               response_snapshot ->> 'type' AS snapshot_type,
+                               response_snapshot ->> 'amount' AS snapshot_amount,
+                               response_snapshot ->> 'currency' AS snapshot_currency,
+                               response_snapshot ->> 'status' AS snapshot_status,
+                               response_snapshot ->> 'originalTransactionId' AS snapshot_original_transaction_id,
+                               response_snapshot ->> 'createdAt' AS snapshot_created_at
                         FROM idempotency_record
                         WHERE user_id = :userId AND idempotency_key = :key
                         """)
@@ -57,27 +65,62 @@ public class IdempotencyService {
                 .param("key", key)
                 .query((rs, rowNum) -> {
                     if (!requestHash.equals(rs.getString("request_hash"))) {
-                        return new BeginResult(Outcome.PAYLOAD_MISMATCH, null);
+                        return new BeginResult(Outcome.PAYLOAD_MISMATCH, null, null);
                     }
                     if (rs.getBoolean("in_flight")) {
-                        return new BeginResult(Outcome.IN_FLIGHT, null);
+                        return new BeginResult(Outcome.IN_FLIGHT, null, null);
                     }
-                    return new BeginResult(Outcome.REPLAY, rs.getObject("transaction_id", UUID.class));
+                    String snapshotId = rs.getString("snapshot_id");
+                    TransactionResponse snapshot = snapshotId == null ? null : new TransactionResponse(
+                            snapshotId,
+                            rs.getString("snapshot_account_id"),
+                            rs.getString("snapshot_type"),
+                            rs.getString("snapshot_amount"),
+                            rs.getString("snapshot_currency"),
+                            rs.getString("snapshot_status"),
+                            rs.getString("snapshot_original_transaction_id"),
+                            rs.getString("snapshot_created_at"));
+                    return new BeginResult(
+                            Outcome.REPLAY,
+                            rs.getObject("transaction_id", UUID.class),
+                            snapshot);
                 })
                 .single();
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void complete(UUID userId, String key, UUID transactionId) {
-        jdbc.sql("""
+    public void complete(UUID userId, String key, UUID transactionId, TransactionResponse snapshot) {
+        int updated = jdbc.sql("""
                         UPDATE idempotency_record
-                        SET in_flight = false, transaction_id = :transactionId
+                        SET in_flight = false,
+                            transaction_id = :transactionId,
+                            response_snapshot = jsonb_build_object(
+                                'id', CAST(:snapshotId AS TEXT),
+                                'accountId', CAST(:snapshotAccountId AS TEXT),
+                                'type', CAST(:snapshotType AS TEXT),
+                                'amount', CAST(:snapshotAmount AS TEXT),
+                                'currency', CAST(:snapshotCurrency AS TEXT),
+                                'status', CAST(:snapshotStatus AS TEXT),
+                                'originalTransactionId', CAST(:snapshotOriginalTransactionId AS TEXT),
+                                'createdAt', CAST(:snapshotCreatedAt AS TEXT)
+                            )
                         WHERE user_id = :userId AND idempotency_key = :key
                         """)
                 .param("userId", userId)
                 .param("key", key)
                 .param("transactionId", transactionId)
+                .param("snapshotId", snapshot.id())
+                .param("snapshotAccountId", snapshot.accountId())
+                .param("snapshotType", snapshot.type())
+                .param("snapshotAmount", snapshot.amount())
+                .param("snapshotCurrency", snapshot.currency())
+                .param("snapshotStatus", snapshot.status())
+                .param("snapshotOriginalTransactionId", snapshot.originalTransactionId())
+                .param("snapshotCreatedAt", snapshot.createdAt())
                 .update();
+        if (updated != 1) {
+            throw new IllegalStateException("Idempotency claim was not available to store the response snapshot");
+        }
     }
 
     /**
